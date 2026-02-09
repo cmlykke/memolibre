@@ -1,15 +1,90 @@
+/* Container that sits at the bottom of the page flow (below "Previous Card") */
+.modal-overlay {
+  /* keep it in normal document flow so it appears below previous content */
+  position: relative;
+  display: block;
+
+  /* visual separation from content above */
+  margin-top: 12px;
+}
+
+/* Modal container */
+.modal-content {
+  width: 100%;
+  background: #fff;
+  border-top: 1px solid #e5e7eb;
+  box-shadow: 0 -6px 16px rgba(0,0,0,0.08);
+  border-radius: 12px 12px 0 0;
+
+  display: flex;
+  flex-direction: column;
+
+  /* Give it real height instead of "almost no space" */
+  min-height: 280px;           /* adjust as preferred */
+  max-height: 60vh;            /* take up to 60% of viewport */
+  overflow: hidden;            /* contain internal scroll */
+  padding: 0;                  /* header/body/footer handle spacing */
+}
+
+/* Header/Footer fixed; body flexible */
+.modal-header,
+.modal-footer {
+  padding: 14px 16px;
+  background: #fafafa;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #eee;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  border-top: 1px solid #eee;
+}
+
+/* Form fills container */
 .modal-form {
   display: flex;
   flex-direction: column;
-  height: 100%; /* Fill the .modal-content height */
+  min-height: 0;
+  flex: 1;
 }
 
+/* Scroll the body, keeping header/footer visible */
+.modal-body {
+  padding: 14px 16px;
+  flex: 1;
+  min-height: 140px;      /* ensures some space for editing */
+  overflow: auto;
+}
+
+/* Comfortable textarea */
 .modal-body textarea {
   width: 100%;
-  height: 100%; /* Fill the .modal-body height */
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  min-height: 160px;
+  resize: vertical;
   box-sizing: border-box;
-  resize: none; /* Optional: prevent manual resizing */
+}
+
+/* Close button style (optional) */
+.close {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* If a shared modal stylesheet forces absolute/fixed at bottom, override it */
+.modal-overlay,
+.modal-content {
+  position: relative !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
 }
