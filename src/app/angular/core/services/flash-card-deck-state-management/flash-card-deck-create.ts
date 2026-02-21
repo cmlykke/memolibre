@@ -5,6 +5,7 @@ import { FlashCardDeckPracticeSettings } from './flash-card-deck-practice-settin
 import { FlashCardDeckAppSettings } from './flash-card-deck-app-settings';
 
 type ParseCard = {
+  startLine: number | null;
   cardTitle: string;
   frontLines: string[];
   backLines: string[];
@@ -15,6 +16,8 @@ type ParseCard = {
   currentSide: 'front' | 'back' | null;
   started: boolean;
 };
+
+
 
 export class FlashCardDeckCreate {
   public static createNewDeck(newDeckContent: string, newDeckName?: string): [FlashCardDeck | null, Result<string, string>] {
@@ -36,18 +39,23 @@ export class FlashCardDeckCreate {
 
     let current: ParseCard = this.newEmptyParseCard();
 
-    const finalizeCurrentCard = (): Result<FlashCard, string> | null => {
+    const lineError = (lineNumber: number, message: string): Result<string, string> => {
+      return { ok: false, error: `Line ${lineNumber}: ${message}` };
+    };
+
+    const finalizeCurrentCard = (lineNumberContext: number): Result<FlashCard, string> | null => {
       if (!current.started) return null;
 
       const front = current.frontLines.join('\n').trim();
       const back = current.backLines.join('\n').trim();
+      const cardStartLine = current.startLine ?? lineNumberContext;
 
       if (front.length === 0 || back.length === 0) {
-        return { ok: false, error: 'Each card MUST have a non-empty front side and back side.' };
+        return { ok: false, error: `Line ${cardStartLine}: Each card MUST have a non-empty front side and back side.` };
       }
 
       if (usedFronts.has(front)) {
-        return { ok: false, error: `All front sides must be unique. Duplicate front: "${front}"` };
+        return { ok: false, error: `Line ${cardStartLine}: All front sides must be unique. Duplicate front: "${front}"` };
       }
       usedFronts.add(front);
 
@@ -73,6 +81,7 @@ export class FlashCardDeckCreate {
     };
 
     for (let i = 0; i < lines.length; i++) {
+      const lineNumber = i + 1;
       const raw = lines[i];
       const line = raw.trim();
 
@@ -83,7 +92,7 @@ export class FlashCardDeckCreate {
       // Non-marker content must belong to an active card side
       if (hashCount === 0) {
         if (!current.started || current.currentSide === null) {
-          return [null, { ok: false, error: 'Text content found outside of a card side. Use "##" for front and "###" for back.' }];
+          return [null, lineError(lineNumber, 'Text content found outside of a card side. Use "##" for front and "###" for back.')];
         }
         if (current.currentSide === 'front') current.frontLines.push(line);
         if (current.currentSide === 'back') current.backLines.push(line);
@@ -94,12 +103,13 @@ export class FlashCardDeckCreate {
 
       if (hashCount === 1) {
         // "#" => start a new card and set the card title (NOT deck title)
-        const finalized = finalizeCurrentCard();
+        const finalized = finalizeCurrentCard(lineNumber);
         if (finalized && !finalized.ok) return [null, finalized];
         if (finalized && finalized.ok) cards.push(finalized.value);
 
         current = this.newEmptyParseCard();
         current.started = true;
+        current.startLine = lineNumber;
         current.currentSide = null;
         current.cardTitle = payload.trim();
         continue;
@@ -117,16 +127,17 @@ export class FlashCardDeckCreate {
           current.seenMarkers.size === 0;
 
         if (!isTitleOnlyCard) {
-          const finalized = finalizeCurrentCard();
+          const finalized = finalizeCurrentCard(lineNumber);
           if (finalized && !finalized.ok) return [null, finalized];
           if (finalized && finalized.ok) cards.push(finalized.value);
 
           current = this.newEmptyParseCard();
           current.started = true;
+          current.startLine = lineNumber;
         }
 
         current.currentSide = 'front';
-        const once = this.markSeenMarkerOrError(current, 2);
+        const once = this.markSeenMarkerOrError(current, 2, lineNumber);
         if (!once.ok) return [null, once];
         if (payload.length > 0) current.frontLines.push(payload);
         continue;
@@ -134,10 +145,10 @@ export class FlashCardDeckCreate {
 
       // For markers 3..6, we must be inside a card (card must have started)
       if (!current.started) {
-        return [null, { ok: false, error: `Encountered "${'#'.repeat(hashCount)}" before starting a card. Use "##" (or "#") to begin a card.` }];
+        return [null, lineError(lineNumber, `Encountered "${'#'.repeat(hashCount)}" before starting a card. Use "##" (or "#") to begin a card.`)];
       }
 
-      const seen = this.markSeenMarkerOrError(current, hashCount);
+      const seen = this.markSeenMarkerOrError(current, hashCount, lineNumber);
       if (!seen.ok) return [null, seen];
 
       if (hashCount === 3) {
@@ -165,10 +176,10 @@ export class FlashCardDeckCreate {
         continue;
       }
 
-      return [null, { ok: false, error: `Unsupported header level "${'#'.repeat(hashCount)}". Use #..###### only.` }];
+      return [null, lineError(lineNumber, `Unsupported header level "${'#'.repeat(hashCount)}". Use #..###### only.`)];
     }
 
-    const finalized = finalizeCurrentCard();
+    const finalized = finalizeCurrentCard(lines.length);
     if (finalized && !finalized.ok) return [null, finalized];
     if (finalized && finalized.ok) cards.push(finalized.value);
 
@@ -188,6 +199,7 @@ export class FlashCardDeckCreate {
 
   private static newEmptyParseCard(): ParseCard {
     return {
+      startLine: null,
       cardTitle: '',
       frontLines: [],
       backLines: [],
@@ -200,14 +212,14 @@ export class FlashCardDeckCreate {
     };
   }
 
-  private static markSeenMarkerOrError(card: ParseCard, hashCount: number): Result<true, string> {
+  private static markSeenMarkerOrError(card: ParseCard, hashCount: number, lineNumber: number): Result<true, string> {
     // We only track marker uniqueness for 2..6
     if (hashCount < 2 || hashCount > 6) return { ok: true, value: true };
 
     if (card.seenMarkers.has(hashCount)) {
       return {
         ok: false,
-        error: `Within a card, the marker "${'#'.repeat(hashCount)}" may occur only once.`,
+        error: `Line ${lineNumber}: Within a card, the marker "${'#'.repeat(hashCount)}" may occur only once.`,
       };
     }
     card.seenMarkers.add(hashCount);

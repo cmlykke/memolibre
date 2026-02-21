@@ -54,7 +54,7 @@ Back line 2
     expect(deck?.tags['tagC']).toBe('tagC');
   });
 
-  it('fails if a card is missing a non-empty back side', () => {
+  it('fails if a card is missing a non-empty back side (includes line number)', () => {
     const input = `
 ## Front only
 #### t1
@@ -63,10 +63,13 @@ Back line 2
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('non-empty front side and back side');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 2:');
+      expect(result.error).toContain('non-empty front side and back side');
+    }
   });
 
-  it('fails if a card is missing a non-empty front side', () => {
+  it('fails if a card is missing a non-empty front side (includes line number)', () => {
     const input = `
 ##
 ### Back without front
@@ -75,7 +78,10 @@ Back line 2
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('non-empty front side and back side');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 2:');
+      expect(result.error).toContain('non-empty front side and back side');
+    }
   });
 
   it('fails if two cards have the same (trimmed) front side', () => {
@@ -93,7 +99,7 @@ Back line 2
     if (!result.ok) expect(result.error).toContain('front sides must be unique');
   });
 
-  it('fails if a marker level is used more than once within a card (e.g., two ###)', () => {
+  it('fails if a marker level is used more than once within a card (e.g., two ###) (includes line number)', () => {
     const input = `
 ## Front
 ### Back 1
@@ -103,10 +109,13 @@ Back line 2
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('"###" may occur only once');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 4:');
+      expect(result.error).toContain('"###" may occur only once');
+    }
   });
 
-  it('fails if text appears outside a card side (no ##/### context)', () => {
+  it('fails if text appears outside a card side (no ##/### context) (includes line number)', () => {
     const input = `
 Some stray text
 ## Front
@@ -116,7 +125,10 @@ Some stray text
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('outside of a card side');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 2:');
+      expect(result.error).toContain('outside of a card side');
+    }
   });
 
   it('allows missing (optional) name and metadata; still creates valid cards', () => {
@@ -136,7 +148,7 @@ Some stray text
     expect(deck?.cards[0].tags).toEqual([]);
   });
 
-  it('fails if a "#" starts a new card but no front/back is provided', () => {
+  it('fails if a "#" starts a new card but no front/back is provided (includes line number)', () => {
     const input = `
 # Name only but this also starts a card
     `;
@@ -144,10 +156,13 @@ Some stray text
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('non-empty front side and back side');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 2:');
+      expect(result.error).toContain('non-empty front side and back side');
+    }
   });
 
-  it('fails if "##" is encountered twice within the same card', () => {
+  it('fails if "##" is encountered twice within the same card (includes line number)', () => {
     const input = `
 ## Front 1
 ## Front 2
@@ -157,10 +172,13 @@ Some stray text
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('"##" may occur only once');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 3:');
+      expect(result.error).toContain('"##" may occur only once');
+    }
   });
 
-  it('fails if tags marker "####" is used twice within the same card', () => {
+  it('fails if tags marker "####" is used twice within the same card (includes line number)', () => {
     const input = `
 ## Front
 ### Back
@@ -171,10 +189,13 @@ Some stray text
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('"####" may occur only once');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 5:');
+      expect(result.error).toContain('"####" may occur only once');
+    }
   });
 
-  it('fails on unsupported header levels (e.g., #######)', () => {
+  it('fails on unsupported header levels (e.g., #######) (includes line number)', () => {
     const input = `
 ## Front
 ### Back
@@ -184,7 +205,10 @@ Some stray text
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    if (!result.ok) expect(result.error).toContain('Unsupported header level');
+    if (!result.ok) {
+      expect(result.error).toContain('Line 4:');
+      expect(result.error).toContain('Unsupported header level');
+    }
   });
 
   it('deduplicates tags listed after #### (space-separated)', () => {
