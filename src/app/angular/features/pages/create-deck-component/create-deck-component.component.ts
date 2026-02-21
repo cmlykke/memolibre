@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { GlobalStateService, PracticeSessionState } from '../../../shared/services/global-state-service';
 import { CommonModule } from '@angular/common';
@@ -19,11 +19,17 @@ export class CreateDeckComponent {
   newDeckContent: string = '';
   showTooltips: boolean = true; // Default to true
 
+  lineNumbers: number[] = [1];
+
+  @ViewChild('deckTextarea') deckTextarea?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('lineGutter') lineGutter?: ElementRef<HTMLDivElement>;
+
   constructor(private globalStateService: GlobalStateService) {
     // Subscribe to state$ to get the showTooltips setting
     this.globalStateService.state$.subscribe(state => {
       this.showTooltips = state.appSettings['showTooltips'] === 'true';
     });
+
     this.globalStateService.practiceState$.subscribe((state: PracticeSessionState) => {
       const deck = state.deck;
       this.deckName = deck ? deck.deckName : null;
@@ -31,13 +37,28 @@ export class CreateDeckComponent {
         this.newDeckName = deck.deckName;
       }
     });
+
     this.globalStateService.protoDeck$.subscribe((protoDeck: string | null) => {
       this.newDeckContent = protoDeck || '';
+      this.updateLineNumbers(this.newDeckContent);
     });
   }
 
   onDeckContentChange(content: string): void {
+    this.updateLineNumbers(content);
     this.globalStateService.setProtoDeck(content);
+  }
+
+  syncLineNumberScroll(): void {
+    const textarea = this.deckTextarea?.nativeElement;
+    const gutter = this.lineGutter?.nativeElement;
+    if (!textarea || !gutter) return;
+    gutter.scrollTop = textarea.scrollTop;
+  }
+
+  private updateLineNumbers(content: string): void {
+    const lines = Math.max(1, (content ?? '').split(/\r\n|\r|\n/).length);
+    this.lineNumbers = Array.from({ length: lines }, (_, i) => i + 1);
   }
 
   updateDeckName(): void {

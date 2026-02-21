@@ -28,16 +28,53 @@ input {
   margin-bottom: 15px;
 }
 
+/* Line-numbered textarea layout */
+.textarea-wrapper.line-numbered {
+  --gutter-width: 3.25em;
+  display: grid;
+  grid-template-columns: var(--gutter-width) 1fr;
+  align-items: stretch;
+}
+
+.line-gutter {
+  border: 1px solid #ccc;
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+  background: #f3f3f3;
+  color: #9a9a9a;
+  box-sizing: border-box;
+
+  padding: 8px 6px;
+  font-size: 13px;
+  line-height: 1.4;
+
+  overflow: hidden;          /* scroll is synced from textarea */
+  user-select: none;         /* can't select/copy line numbers */
+  pointer-events: none;      /* acts like "background" */
+  text-align: right;
+}
+
+.line-number {
+  height: calc(1em * 1.4);
+}
+
 .create-deck-input {
   width: 100%;
   min-height: 100px;
   padding: 8px;
   border: 1px solid #ccc;
-  border-radius: 4px;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
   font-size: 16px;
+  line-height: 1.4;
   box-sizing: border-box;
   resize: both; /* Allows resize both horizontally and vertically */
   overflow: auto; /* Adds scrollbars when content overflows */
+}
+
+/* Keep tooltip for textarea from colliding with the gutter */
+.tooltip-icon--textarea {
+  left: calc(var(--gutter-width) + 5px);
 }
 
 /* Result / error message area */

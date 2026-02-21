@@ -34,16 +34,28 @@
 
   <!-- Text field to input deck content -->
   <div class="text-field-container">
-    <div class="textarea-wrapper">
+    <div class="textarea-wrapper line-numbered">
+      <div class="line-gutter" #lineGutter aria-hidden="true">
+        <div class="line-number" *ngFor="let n of lineNumbers">{{ n }}</div>
+      </div>
+
       <textarea
+        #deckTextarea
         class="create-deck-input"
         [(ngModel)]="newDeckContent"
         (input)="onDeckContentChange(newDeckContent)"
+        (scroll)="syncLineNumberScroll()"
         placeholder="Enter deck content"
         rows="4"
         [class.textarea-with-tooltip]="showTooltips"
       ></textarea>
-      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_CREATEDECKFIELD" >?</span>
+
+      <span
+        *ngIf="showTooltips"
+        class="tooltip-icon tooltip-icon--textarea"
+        appTooltip
+        [tooltipKey]="TooltipKey.CREATEDECK_CREATEDECKFIELD"
+      >?</span>
     </div>
 
     <!-- Result / error message area (for Create Deck + Update Deck Name) -->
