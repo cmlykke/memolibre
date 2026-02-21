@@ -33,32 +33,34 @@ export enum TooltipKey {
   CREATEDECK_NEWNAMEFIELD = "Enter a new name for your deck",
   CREATEDECK_CREATEDECKBUTTON = "Click to create a new deck with the specified name",
   CREATEDECK_CREATEDECKFIELD =
-    "You can create a new deck here, by pasting the front sides and backsides." +
-    "You must use this format:\n" +
+    "Paste your deck content here using these rules:\n" +
     "\n" +
-    "Card 1 front side" +
+    "Card boundaries:\n" +
+    "• A new card starts when you use '#' (card title) or '##' (front side).\n" +
+    "• Every card MUST have a non-empty front side (##) and back side (###).\n" +
     "\n" +
-    "Card 1 back side" +
+    "Markers:\n" +
+    "• #  Card title (optional). Example: '# My Card Title'\n" +
+    "• ## Front side (required). Everything after '##' is part of the front.\n" +
+    "• ### Back side (required).\n" +
+    "• #### Tags (optional, space-separated). Example: '#### tag1 tag2'\n" +
+    "• ##### Primary info (optional).\n" +
+    "• ###### Secondary info (optional).\n" +
     "\n" +
-    "(Optional, can be multiple lines) Card 1 comment" +
+    "Constraints:\n" +
+    "• Within one card, each marker level (##, ###, ####, #####, ######) may appear only once.\n" +
+    "• All front sides in the whole text must be unique.\n" +
     "\n" +
+    "Example:\n" +
+    "# Card Title\n" +
+    "## Front text\n" +
+    "### Back text\n" +
+    "#### tagA tagB\n" +
+    "##### Primary info\n" +
+    "###### Secondary info\n" +
     "\n" +
-    "Card 2 front side" +
-    "\n" +
-    "Card 2 back side" +
-    "\n" +
-    "(Optional, can be multiple lines) Card 2 comment" +
-    "\n" +
-    "\n" +
-    "Card 3 front side" +
-    "\n" +
-    "Card 3 back side" +
-    "\n" +
-    "(Optional, can be multiple lines) Card 3 comment" +
-    "\n" +
-    "\n" +
-    "" +
-    "...",
+    "## Another front\n" +
+    "### Another back",
 
   LOADDATA_TITLE =
     "In this page, you can import flashcard decks from your device " +
@@ -112,11 +114,9 @@ export enum TooltipKey {
     "3) Periodically every 30 seconds after changes are made. " +
     "If your session ends unexpectedly, you'll be prompted to restore your saved deck when you return. " +
     "This helps prevent data loss without requiring manual saving.",
-
 }
 
-
-
+// ... existing code ...
 @Injectable({
   providedIn: 'root'
 })
@@ -137,7 +137,4 @@ export class TooltipService {
     // Fallback for unknown keys
     return `No tooltip found for key: ${key}`;
   }
-
-
 }
-
