@@ -5,6 +5,7 @@ import { FlashCardDeckPracticeSettings } from './flash-card-deck-practice-settin
 import { FlashCardDeckAppSettings } from './flash-card-deck-app-settings';
 
 type ParseCard = {
+  cardTitle: string;
   frontLines: string[];
   backLines: string[];
   tags: string[];
@@ -16,10 +17,15 @@ type ParseCard = {
 };
 
 export class FlashCardDeckCreate {
-  public static createNewDeck(newDeckContent: string): [FlashCardDeck | null, Result<string, string>] {
+  public static createNewDeck(newDeckContent: string, newDeckName?: string): [FlashCardDeck | null, Result<string, string>] {
+    const normalizedDeckName = newDeckName?.trim();
+    if (!normalizedDeckName) {
+      return [null, { ok: false, error: 'Deck name is required.' }];
+    }
+
     const lines = newDeckContent.split('\n').map((l) => l.trimEnd());
 
-    let deckName: string | null = null;
+    // NOTE: deckName is now provided by the caller, not parsed from "#"
     const deckInfo = 'My Info';
 
     const cards: FlashCard[] = [];
@@ -47,7 +53,7 @@ export class FlashCardDeckCreate {
 
       const flashCard: FlashCard = {
         cardNumber: cardNumber++,
-        cardName: '',
+        cardName: current.cardTitle,
         frontSide: front,
         backSide: back,
         primaryInfo: current.primaryInfo,
@@ -86,25 +92,39 @@ export class FlashCardDeckCreate {
 
       const payload = line.slice(hashCount).trimStart();
 
-      // # or ## => new card boundary
-      if (hashCount === 1 || hashCount === 2) {
+      if (hashCount === 1) {
+        // "#" => start a new card and set the card title (NOT deck title)
         const finalized = finalizeCurrentCard();
         if (finalized && !finalized.ok) return [null, finalized];
         if (finalized && finalized.ok) cards.push(finalized.value);
 
         current = this.newEmptyParseCard();
+        current.started = true;
+        current.currentSide = null;
+        current.cardTitle = payload.trim();
+        continue;
+      }
 
-        if (hashCount === 1) {
-          // title is voluntary; only first # sets the deck title
-          if (deckName === null && payload.trim().length > 0) deckName = payload.trim();
-          // A "#" still starts a new card (as requested), but does not start a side.
+      if (hashCount === 2) {
+        // "##" => marks the front side of a new card
+        // Special case: if we already started a card via "#" and haven't begun front/back yet,
+        // treat this as starting the front of THAT SAME card.
+        const isTitleOnlyCard =
+          current.started &&
+          current.currentSide === null &&
+          current.frontLines.length === 0 &&
+          current.backLines.length === 0 &&
+          current.seenMarkers.size === 0;
+
+        if (!isTitleOnlyCard) {
+          const finalized = finalizeCurrentCard();
+          if (finalized && !finalized.ok) return [null, finalized];
+          if (finalized && finalized.ok) cards.push(finalized.value);
+
+          current = this.newEmptyParseCard();
           current.started = true;
-          current.currentSide = null;
-          continue;
         }
 
-        // hashCount === 2 => start front side of new card
-        current.started = true;
         current.currentSide = 'front';
         const once = this.markSeenMarkerOrError(current, 2);
         if (!once.ok) return [null, once];
@@ -117,19 +137,16 @@ export class FlashCardDeckCreate {
         return [null, { ok: false, error: `Encountered "${'#'.repeat(hashCount)}" before starting a card. Use "##" (or "#") to begin a card.` }];
       }
 
-      // Each marker count 2..6 must occur only once per card (stricter than "within each side")
       const seen = this.markSeenMarkerOrError(current, hashCount);
       if (!seen.ok) return [null, seen];
 
       if (hashCount === 3) {
-        // back side marker
         current.currentSide = 'back';
         if (payload.length > 0) current.backLines.push(payload);
         continue;
       }
 
       if (hashCount === 4) {
-        // tags (space separated)
         const tagList = payload
           .split(/\s+/g)
           .map((t) => t.trim())
@@ -139,28 +156,24 @@ export class FlashCardDeckCreate {
       }
 
       if (hashCount === 5) {
-        // primary info
         current.primaryInfo = payload;
         continue;
       }
 
       if (hashCount === 6) {
-        // secondary info
         current.secondaryInfo = payload;
         continue;
       }
 
-      // Any other number of hashes is not supported by the spec
       return [null, { ok: false, error: `Unsupported header level "${'#'.repeat(hashCount)}". Use #..###### only.` }];
     }
 
-    // finalize last card
     const finalized = finalizeCurrentCard();
     if (finalized && !finalized.ok) return [null, finalized];
     if (finalized && finalized.ok) cards.push(finalized.value);
 
     const deck: FlashCardDeck = {
-      deckName: (deckName ?? 'My Deck').trim().length > 0 ? (deckName ?? 'My Deck') : 'My Deck',
+      deckName: normalizedDeckName,
       deckInfo,
       settings: {
         'practice-settings': FlashCardDeckPracticeSettings.defaultSettings(),
@@ -175,6 +188,7 @@ export class FlashCardDeckCreate {
 
   private static newEmptyParseCard(): ParseCard {
     return {
+      cardTitle: '',
       frontLines: [],
       backLines: [],
       tags: [],

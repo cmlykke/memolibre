@@ -1,9 +1,24 @@
 import { FlashCardDeckCreate } from '../../../app/angular/core/services/flash-card-deck-state-management/flash-card-deck-create';
 
 describe('FlashCardDeckCreate (new parsing rules)', () => {
-  it('parses title, cards, sides, tags, primary and secondary info', () => {
+  it('fails if newDeckName is missing/empty', () => {
     const input = `
-# Deck Title
+## Front
+### Back
+    `;
+
+    const [deck1, result1] = FlashCardDeckCreate.createNewDeck(input);
+    expect(deck1).toBeNull();
+    expect(result1.ok).toBeFalse();
+
+    const [deck2, result2] = FlashCardDeckCreate.createNewDeck(input, '   ');
+    expect(deck2).toBeNull();
+    expect(result2.ok).toBeFalse();
+  });
+
+  it('parses cards, sides, tags, primary and secondary info; deckName comes from parameter', () => {
+    const input = `
+# card Title
 ## Front line 1
 Front line 2
 ### Back line 1
@@ -17,11 +32,11 @@ Back line 2
 #### tagB tagC
     `;
 
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'My Deck Name');
 
     expect(result.ok).toBeTrue();
     expect(deck).not.toBeNull();
-    expect(deck?.deckName).toBe('Deck Title');
+    expect(deck?.deckName).toBe('My Deck Name');
     expect(deck?.cards.length).toBe(2);
 
     expect(deck?.cards[0].frontSide).toBe('Front line 1\nFront line 2');
@@ -44,7 +59,7 @@ Back line 2
 ## Front only
 #### t1
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
@@ -56,11 +71,10 @@ Back line 2
 ##
 ### Back without front
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    // Added (was only in *-test.ts)
     if (!result.ok) expect(result.error).toContain('non-empty front side and back side');
   });
 
@@ -72,11 +86,10 @@ Back line 2
 ## Same front
 ### Back 2
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    // Added (was only in *-test.ts)
     if (!result.ok) expect(result.error).toContain('front sides must be unique');
   });
 
@@ -86,11 +99,10 @@ Back line 2
 ### Back 1
 ### Back 2
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    // Added (was only in *-test.ts)
     if (!result.ok) expect(result.error).toContain('"###" may occur only once');
   });
 
@@ -100,11 +112,10 @@ Some stray text
 ## Front
 ### Back
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    // Added (was only in *-test.ts)
     if (!result.ok) expect(result.error).toContain('outside of a card side');
   });
 
@@ -114,11 +125,11 @@ Some stray text
 ### Back
     `;
 
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(result.ok).toBeTrue();
     expect(deck).not.toBeNull();
-    expect(deck?.deckName).toBe('My Deck');
+    expect(deck?.deckName).toBe('Deck');
     expect(deck?.cards.length).toBe(1);
     expect(deck?.cards[0].primaryInfo).toBe('');
     expect(deck?.cards[0].secondaryInfo).toBe('');
@@ -129,7 +140,7 @@ Some stray text
     const input = `
 # Title only but this also starts a card
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
@@ -142,7 +153,7 @@ Some stray text
 ## Front 2
 ### Back
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
@@ -156,7 +167,7 @@ Some stray text
 #### a b
 #### c d
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
@@ -169,7 +180,7 @@ Some stray text
 ### Back
 ####### nope
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
@@ -182,7 +193,7 @@ Some stray text
 ### Back
 #### a a b   b
     `;
-    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
     expect(result.ok).toBeTrue();
     expect(deck).not.toBeNull();
