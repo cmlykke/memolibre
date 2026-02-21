@@ -30,10 +30,17 @@ input {
 
 /* Line-numbered textarea layout */
 .textarea-wrapper.line-numbered {
-  --gutter-width: 3.25em;
+  --gutter-width: 2.35em;
+  --deck-padding-y: 8px;
+
   display: grid;
   grid-template-columns: var(--gutter-width) 1fr;
   align-items: stretch;
+
+  /* Single source of truth for typography */
+  font-size: 16px;
+  line-height: 1.4;
+  font-family: inherit;
 }
 
 .line-gutter {
@@ -44,32 +51,48 @@ input {
   color: #9a9a9a;
   box-sizing: border-box;
 
-  padding: 8px 6px;
-  font-size: 13px;
-  line-height: 1.4;
+  padding: var(--deck-padding-y) 4px;
 
-  overflow: hidden;          /* scroll is synced from textarea */
-  user-select: none;         /* can't select/copy line numbers */
-  pointer-events: none;      /* acts like "background" */
+  /* inherit EXACTLY from the wrapper */
+  font-size: inherit;
+  line-height: inherit;
+  font-family: inherit;
+
+  overflow: auto;           /* IMPORTANT: allow scrolling */
+  scrollbar-width: none;    /* Firefox: hide scrollbar */
+  user-select: none;
+  pointer-events: none;
   text-align: right;
 }
 
+.line-gutter::-webkit-scrollbar {
+  width: 0;                 /* Chrome/Edge: hide scrollbar */
+  height: 0;
+}
+
+/* Each number takes exactly one text line */
 .line-number {
-  height: calc(1em * 1.4);
+  line-height: inherit;
+  height: 1lh;
 }
 
 .create-deck-input {
   width: 100%;
   min-height: 100px;
-  padding: 8px;
+
+  padding: var(--deck-padding-y) 8px;
   border: 1px solid #ccc;
   border-left: 0;
   border-radius: 0 4px 4px 0;
-  font-size: 16px;
-  line-height: 1.4;
+
+  /* inherit EXACTLY from the wrapper */
+  font-size: inherit;
+  line-height: inherit;
+  font-family: inherit;
+
+  overflow: auto;
   box-sizing: border-box;
-  resize: both; /* Allows resize both horizontally and vertically */
-  overflow: auto; /* Adds scrollbars when content overflows */
+  resize: both;
 }
 
 /* Keep tooltip for textarea from colliding with the gutter */
