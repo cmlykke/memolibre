@@ -18,7 +18,7 @@ describe('FlashCardDeckCreate (new parsing rules)', () => {
 
   it('parses cards, sides, tags, primary and secondary info; deckName comes from parameter', () => {
     const input = `
-# card Title
+# card name
 ## Front line 1
 Front line 2
 ### Back line 1
@@ -119,7 +119,7 @@ Some stray text
     if (!result.ok) expect(result.error).toContain('outside of a card side');
   });
 
-  it('allows missing (optional) title and metadata; still creates valid cards', () => {
+  it('allows missing (optional) name and metadata; still creates valid cards', () => {
     const input = `
 ## Front
 ### Back
@@ -138,7 +138,7 @@ Some stray text
 
   it('fails if a "#" starts a new card but no front/back is provided', () => {
     const input = `
-# Title only but this also starts a card
+# Name only but this also starts a card
     `;
     const [deck, result] = FlashCardDeckCreate.createNewDeck(input, 'Deck');
 
