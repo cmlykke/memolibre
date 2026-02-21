@@ -45,5 +45,15 @@
       ></textarea>
       <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_CREATEDECKFIELD" >?</span>
     </div>
+
+    <!-- Result / error message area (for Create Deck + Update Deck Name) -->
+    <p
+      *ngIf="resultMessage"
+      class="result-message"
+      role="status"
+      aria-live="polite"
+    >
+      {{ resultMessage }}
+    </p>
   </div>
 </div>

@@ -1,5 +1,3 @@
-
-
 .input-container,
 .text-field-container {
   margin-bottom: 20px;
@@ -42,9 +40,35 @@ input {
   overflow: auto; /* Adds scrollbars when content overflows */
 }
 
+/* Result / error message area */
+.result-message {
+  margin-top: 10px;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-left-width: 4px;
+  border-left-color: #666;
+  border-radius: 6px;
+  background: #f8f8f8;
+  color: #222;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: pre-wrap; /* keeps line breaks if you ever include them */
+  word-break: break-word; /* prevents layout breaks on long messages */
+}
+
+/* Optional: give "Error:" messages stronger styling */
+.result-message:has(:not(*)) {
+  /* no-op; kept to avoid accidental empty rule removal by formatters */
+}
+
 @media (max-width: 768px) {
   input,
   .create-deck-input {
+    width: 90%;
+  }
+
+  .result-message {
     width: 90%;
   }
 }
