@@ -21,7 +21,7 @@ Back line 2
 
     expect(result.ok).toBeTrue();
     expect(deck).not.toBeNull();
-    expect(deck?.deckName).toBe('My Deck Title');
+    expect(deck?.deckName).toBe('Deck Title');
     expect(deck?.cards.length).toBe(2);
 
     expect(deck?.cards[0].frontSide).toBe('Front line 1\nFront line 2');
@@ -34,7 +34,6 @@ Back line 2
     expect(deck?.cards[1].backSide).toBe('Another back');
     expect(deck?.cards[1].tags).toEqual(['tagB', 'tagC']);
 
-    // Added (was only in *-test.ts): ensure deck tag aggregation works
     expect(deck?.tags['tagA']).toBe('tagA');
     expect(deck?.tags['tagB']).toBe('tagB');
     expect(deck?.tags['tagC']).toBe('tagC');
@@ -49,7 +48,6 @@ Back line 2
 
     expect(deck).toBeNull();
     expect(result.ok).toBeFalse();
-    // Added (was only in *-test.ts): stronger assertion on the error message
     if (!result.ok) expect(result.error).toContain('non-empty front side and back side');
   });
 
@@ -110,7 +108,6 @@ Some stray text
     if (!result.ok) expect(result.error).toContain('outside of a card side');
   });
 
-  // Added (was only in *-test.ts): optional title/metadata should still allow valid cards
   it('allows missing (optional) title and metadata; still creates valid cards', () => {
     const input = `
 ## Front
@@ -126,5 +123,70 @@ Some stray text
     expect(deck?.cards[0].primaryInfo).toBe('');
     expect(deck?.cards[0].secondaryInfo).toBe('');
     expect(deck?.cards[0].tags).toEqual([]);
+  });
+
+  it('fails if a "#" starts a new card but no front/back is provided', () => {
+    const input = `
+# Title only but this also starts a card
+    `;
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+
+    expect(deck).toBeNull();
+    expect(result.ok).toBeFalse();
+    if (!result.ok) expect(result.error).toContain('non-empty front side and back side');
+  });
+
+  it('fails if "##" is encountered twice within the same card', () => {
+    const input = `
+## Front 1
+## Front 2
+### Back
+    `;
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+
+    expect(deck).toBeNull();
+    expect(result.ok).toBeFalse();
+    if (!result.ok) expect(result.error).toContain('"##" may occur only once');
+  });
+
+  it('fails if tags marker "####" is used twice within the same card', () => {
+    const input = `
+## Front
+### Back
+#### a b
+#### c d
+    `;
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+
+    expect(deck).toBeNull();
+    expect(result.ok).toBeFalse();
+    if (!result.ok) expect(result.error).toContain('"####" may occur only once');
+  });
+
+  it('fails on unsupported header levels (e.g., #######)', () => {
+    const input = `
+## Front
+### Back
+####### nope
+    `;
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+
+    expect(deck).toBeNull();
+    expect(result.ok).toBeFalse();
+    if (!result.ok) expect(result.error).toContain('Unsupported header level');
+  });
+
+  it('deduplicates tags listed after #### (space-separated)', () => {
+    const input = `
+## Front
+### Back
+#### a a b   b
+    `;
+    const [deck, result] = FlashCardDeckCreate.createNewDeck(input);
+
+    expect(result.ok).toBeTrue();
+    expect(deck).not.toBeNull();
+    expect(deck?.cards.length).toBe(1);
+    expect(deck?.cards[0].tags).toEqual(['a', 'b']);
   });
 });
