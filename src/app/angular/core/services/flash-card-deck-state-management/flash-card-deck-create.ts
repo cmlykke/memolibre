@@ -20,13 +20,15 @@ type ParseCard = {
 
 
 export class FlashCardDeckCreate {
-  public static createNewDeck(newDeckContent: string, newDeckName?: string): [FlashCardDeck | null, Result<string, string>] {
+  public static createNewDeck(newDeckContent: string,
+                              newDeckName?: string):
+                              [FlashCardDeck | null, Result<string, string>] {
     const normalizedDeckName = newDeckName?.trim();
     if (!normalizedDeckName) {
       return [null, { ok: false, error: 'Deck name is required.' }];
     }
 
-    const lines = newDeckContent.split('\n').map((l) => l.trimEnd());
+    const lines = newDeckContent.split('\n\n').map((l) => l.trimEnd());
 
     // NOTE: deckName is now provided by the caller, not parsed from "#"
     const deckInfo = 'My Info';

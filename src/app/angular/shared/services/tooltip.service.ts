@@ -52,12 +52,12 @@ export enum TooltipKey {
     "• All front sides in the whole text must be unique.\n" +
     "\n" +
     "Example:\n" +
-    "# Card Title\n" +
-    "## Front text\n" +
-    "### Back text\n" +
-    "#### tagA tagB\n" +
-    "##### Primary info\n" +
-    "###### Secondary info\n" +
+    "# Remember Geography\n" +
+    "## Capital of Australia\n" +
+    "### Canberra\n" +
+    "#### geography countries\n" +
+    "##### 14 December 1908: Chosen as capital\n" +
+    "###### Location: DMS 35°17′35″ S, 149°07′37″ E\n" +
     "\n" +
     "## Another front\n" +
     "### Another back",
