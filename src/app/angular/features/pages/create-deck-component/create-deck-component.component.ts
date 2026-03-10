@@ -16,6 +16,7 @@ export class CreateDeckComponent {
   resultMessage: string = '';
   deckName: string | null = null;
   newDeckName: string | null = null;
+  newInfoName: string | null = null;
   newDeckContent: string = '';
   showTooltips: boolean = true; // Default to true
 
@@ -35,6 +36,7 @@ export class CreateDeckComponent {
       this.deckName = deck ? deck.deckName : null;
       if (deck) {
         this.newDeckName = deck.deckName;
+        this.newInfoName = deck.deckInfo ?? '';
       }
     });
 
@@ -79,7 +81,11 @@ export class CreateDeckComponent {
       this.resultMessage = 'Please enter deck content.';
       return;
     }
-    const result = this.globalStateService.createNewDeckState(this.newDeckContent.trim(), this.newDeckName.trim());
+    const result = this.globalStateService.createNewDeckState(
+      this.newDeckContent.trim(),
+      this.newDeckName.trim(),
+      (this.newInfoName ?? '').trim(),
+    );
     this.resultMessage = result.ok ? result.value : result.error;
   }
 

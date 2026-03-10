@@ -2,7 +2,7 @@
 <div class="container">
 
   <div class="title-wrapper">
-    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECk_TITLE">?</span>
+    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_TITLE">?</span>
     <h2>Create Deck</h2>
   </div>
 
@@ -10,7 +10,7 @@
     <div class="button-wrapper">
       <button class="button" (click)="updateDeckName()" [class.with-tooltip]="showTooltips">
         Update Deck Name
-        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECk_NEWNAMEBUTTON">?</span>
+        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_NEWNAMEBUTTON">?</span>
       </button>
     </div>
   </div>
@@ -19,6 +19,13 @@
     <div class="input-wrapper">
       <input [(ngModel)]="newDeckName" placeholder="Enter new deck name" [class.input-with-tooltip]="showTooltips" />
       <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_NEWNAMEFIELD">?</span>
+    </div>
+  </div>
+
+  <div class="input-container">
+    <div class="input-wrapper">
+      <input [(ngModel)]="newInfoName" placeholder="Enter new deck info" [class.input-with-tooltip]="showTooltips" />
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_NEWINFOFIELD">?</span>
     </div>
   </div>
 

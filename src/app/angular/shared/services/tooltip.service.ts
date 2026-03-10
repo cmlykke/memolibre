@@ -26,11 +26,12 @@ export enum TooltipKey {
     "• Cards are always renumbered sequentially after adding or deleting.\n" +
     "• It is not possible to edit an existing card from this page.\n" +
     "Instead, find the card in the search page and edit it there.",
-  CREATEDECk_TITLE =
+  CREATEDECK_TITLE =
     "In this page, you can create new flashcard decks " +
     "to organize different subjects or topics",
-  CREATEDECk_NEWNAMEBUTTON = "Click to rename your current deck",
+  CREATEDECK_NEWNAMEBUTTON = "Click to rename your current deck",
   CREATEDECK_NEWNAMEFIELD = "Enter a new name for your deck",
+  CREATEDECK_NEWINFOFIELD = "Enter info/description for your new deck",
   CREATEDECK_CREATEDECKBUTTON = "Click to create a new deck with the specified name",
   CREATEDECK_CREATEDECKFIELD =
     "Paste your deck content here using these rules:\n" +

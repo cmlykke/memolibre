@@ -302,7 +302,9 @@ export class GlobalStateService {
     }
   }
 
-  createNewDeckState(newDeckContent: string, newDeckName: string): Result<string, string> {
+  createNewDeckState(newDeckContent: string,
+                     newDeckName: string,
+                     newDeckInfo: string): Result<string, string> {
     if (!newDeckName?.trim()) {
       return { ok: false, error: 'Deck name is required.' };
     }
@@ -310,7 +312,10 @@ export class GlobalStateService {
       return { ok: false, error: 'Please enter deck content.' };
     }
     try {
-      const [newDeck, result] = FlashCardDeckCreate.createNewDeck(newDeckContent, newDeckName);
+      const [newDeck, result] = FlashCardDeckCreate.createNewDeck(
+        newDeckContent,
+        newDeckName,
+        newDeckInfo);
       if (newDeck) {
         const deckWithSettings = {
           ...newDeck,
