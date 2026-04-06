@@ -28,7 +28,7 @@ export class FlashCardDeckCreate {
       if (!block.trim()) continue;
       const parsed = this.parseHashString(block);
       for (const key of parsed.keys()) {
-        const hlen = key.length;
+        const hlen = key.length - 1;
         if (hlen > 6 || hlen < 1) {
           errors.push(`Block ${i + 1}: hash len not 1-6`);
         }
