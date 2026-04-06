@@ -168,6 +168,19 @@ export class FlashCardDeckCreate {
       });
     });
 
+    // Parse //// sections and override tag values with their descriptions
+    for (const block of eachBlock) {
+      const trimmed = block.trim();
+      if (trimmed.startsWith('////')) {
+        const lines = trimmed.split(/\r?\n/);
+        const tagName = lines[0].slice(4).trim();
+        const description = lines.slice(1).join('\n').trim();
+        if (tagName) {
+          deckTags[tagName] = description;
+        }
+      }
+    }
+
     const deck: FlashCardDeck = {
       deckName: normalizedDeckName,
       deckInfo: normalizedDeckInfo || "",
