@@ -114,5 +114,38 @@ describe('FlashCardDeckCreate', () => {
       expect(errors.length).toBeGreaterThan(0);
       expect(errors.some(e => e.includes('Duplicate'))).toBe(true);
     });
+
+    const deckWithSlashSections = `## Front1\n### Back1\n#### geron1\n\n## Front2\n### Back2\n#### geron2\n\n//// geron1\nChapter 1 description\n\n//// geron2\nChapter 2 line one\nChapter 2 line two`;
+
+    it('overrides tag value with //// section description', () => {
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithSlashSections, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.tags['geron1']).toBe('Chapter 1 description');
+    });
+
+    it('joins multi-line //// description into single value', () => {
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithSlashSections, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.tags['geron2']).toBe('Chapter 2 line one\nChapter 2 line two');
+    });
+
+    it('parses all //// sections from singleNoteFile-style content', () => {
+      const content = `## Front1\n### Back1\n#### alpha beta\n\n//// alpha\nAlpha description\n\n//// beta\nBeta line one\nBeta line two`;
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.tags['alpha']).toBe('Alpha description');
+      expect(deck!.tags['beta']).toBe('Beta line one\nBeta line two');
+    });
+
+    it('//// section without matching card tag still appears in deck.tags', () => {
+      const content = `## Front1\n### Back1\n\n//// orphan\nOrphan description`;
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.tags['orphan']).toBe('Orphan description');
+    });
   });
 });
