@@ -140,6 +140,34 @@ describe('FlashCardDeckCreate', () => {
       expect(deck!.tags['beta']).toBe('Beta line one\nBeta line two');
     });
 
+    it('verifyNewDeckContent: no error when //// block is preceded by multiple blank lines (leading newline in block)', () => {
+      // Regression: multiple blank lines between cards and //// section cause the split block
+      // to start with a leading newline. Previously, firstLine was taken as block.split('\n')[0]
+      // which returned '' instead of the '//// geron1' line, so pendingTags was never cleared
+      // and "Unmatched #### tag" was incorrectly reported.
+      const content =
+        '## What is machine learning\n' +
+        '### Field of study that gives computers the ability to learn.\n' +
+        '#### geron1\n' +
+        '######\n' +
+        '—Arthur Samuel, 1959\n' +
+        '\n' +
+        '\n' +
+        '\n' +
+        '## What kind of problems are great for machine learning:\n' +
+        '### 1: Problems requiring lots of rules...\n' +
+        '#### geron1\n' +
+        '######\n' +
+        ' (p. 33). O\'Reilly Media.\n' +
+        '\n' +
+        '\n' +
+        '//// geron1\n' +
+        'Géron, Aurélien. Hands-On Machine Learning.\n' +
+        'Chapter 1 - The machine learning landscape';
+      const errors = FlashCardDeckCreate.verifyNewDeckContent(content);
+      expect(errors).toEqual([]);
+    });
+
     it('//// section without matching card tag still appears in deck.tags', () => {
       const content = `## Front1\n### Back1\n\n//// orphan\nOrphan description`;
       const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);

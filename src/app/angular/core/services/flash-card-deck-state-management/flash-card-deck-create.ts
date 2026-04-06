@@ -69,7 +69,7 @@ export class FlashCardDeckCreate {
       } else if (block.trim().startsWith('////')) {
         seenSlashRef = true;
         if (pendingTags !== null) {
-          const firstLine = block.split(/\r?\n/)[0].trim();
+          const firstLine = (block.split(/\r?\n/).find(l => l.trim().length > 0) ?? '').trim();
           if (firstLine.startsWith('////')) {
             const tagPart = firstLine.slice(4).trim();
             const refTags = tagPart.split(/\s+/).map(t=>t.trim()).filter(t=>t.length>0);
