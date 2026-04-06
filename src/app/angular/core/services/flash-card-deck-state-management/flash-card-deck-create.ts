@@ -152,10 +152,13 @@ export class FlashCardDeckCreate {
     var allErrors: string[] = [];
 
     const eachBlock = this.splitIntoBlocks(newDeckContent);
+    let cardNumber = 1;
     for (let i = 0; i < eachBlock.length; i++) {
-      const cardAndErrors: [FlashCard, string[]] = this.createCard(eachBlock[i], i + 1);
-      cards.push(cardAndErrors[0])
-      allErrors.push(...cardAndErrors[1])
+      const block = eachBlock[i];
+      if (!block.trim() || block.trim().startsWith('////')) continue;
+      const cardAndErrors: [FlashCard, string[]] = this.createCard(block, cardNumber++);
+      cards.push(cardAndErrors[0]);
+      allErrors.push(...cardAndErrors[1]);
     }
 
     const duplicates: string[] = this.findDuplicateFlashcardContent(cards);

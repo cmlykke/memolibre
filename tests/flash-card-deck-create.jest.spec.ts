@@ -102,7 +102,7 @@ describe('FlashCardDeckCreate', () => {
 
     it('handles empty content', () => {
       const [deck, errors] = FlashCardDeckCreate.createNewDeck('', 'name');
-      expect(deck!.cards.length).toBe(1);
+      expect(deck!.cards.length).toBe(0);
       expect(errors).toEqual([]);
       expect(Object.keys(deck!.tags)).toEqual([]);
     });
@@ -166,6 +166,38 @@ describe('FlashCardDeckCreate', () => {
         'Chapter 1 - The machine learning landscape';
       const errors = FlashCardDeckCreate.verifyNewDeckContent(content);
       expect(errors).toEqual([]);
+    });
+
+    it('does not produce false duplicate error when deck has //// section and empty blocks', () => {
+      // Regression: createNewDeck was calling createCard for every block including empty and
+      // //// blocks, producing cards with empty frontSide/backSide that were then flagged as
+      // duplicates even though the user only had 2 real cards.
+      const content =
+        '## What is machine learning\n' +
+        '### [Machine learning is the] field of study that gives computers the ability to learn without being explicitly programmed.\n' +
+        '#### geron1\n' +
+        '######\n' +
+        '—Arthur Samuel, 1959\n' +
+        '\n' +
+        '\n' +
+        '## What kind of problems are great for machine learning:\n' +
+        '###\n' +
+        '1: Problems for which existing solutions require a lot of work\n' +
+        '#### geron1\n' +
+        '######\n' +
+        ' (p. 33). O\'Reilly Media. Kindle Edition.\n' +
+        '\n' +
+        '\n' +
+        '//// geron1\n' +
+        'Géron, Aurélien. Hands-On Machine Learning with Scikit-Learn and PyTorch.\n' +
+        'Chapter 1 - The machine learning landscape';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'ML Deck');
+      mockVerify.mockRestore();
+      expect(errors).toEqual([]);
+      expect(deck!.cards.length).toBe(2);
+      expect(deck!.cards[0].cardNumber).toBe(1);
+      expect(deck!.cards[1].cardNumber).toBe(2);
     });
 
     it('//// section without matching card tag still appears in deck.tags', () => {
