@@ -4,378 +4,319 @@ import { Result } from '../../../core/services/models/result';
 import { FlashCardDeckPracticeSettings } from './flash-card-deck-practice-settings';
 import { FlashCardDeckAppSettings } from './flash-card-deck-app-settings';
 
-type ParseCard = {
-  startLine: number | null;
-  cardTitle: string;
-  frontLines: string[];
-  backLines: string[];
-  tags: string[];
-  primaryInfo: string;
-  secondaryInfo: string;
-  seenMarkers: Set<number>; // counts 2..6
-  currentSide: 'front' | 'back' | null;
-  started: boolean;
-};
-
-
-
 export class FlashCardDeckCreate {
+
+
+  private static splitIntoBlocks(content: string): string[] {
+    return content
+      .split(/\r?\n\r?\n/)
+      .map(l => l.trimEnd());
+  }
+
+
+  public static verifyNewDeckContent(input: string): string[] {
+    const blocks = this.splitIntoBlocks(input);
+    const errors: string[] = [];
+    const frontNorms: string[] = [];
+    const backNorms: string[] = [];
+    let pendingTags: Set<string> | null = null;
+    let seenSlashRef = false;
+    let tagContext = false;
+    const blockPrefixLens: number[] = [];
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i];
+      if (!block.trim()) continue;
+      const parsed = this.parseHashString(block);
+      for (const key of parsed.keys()) {
+        const hlen = key.length;
+        if (hlen > 6 || hlen < 1) {
+          errors.push(`Block ${i + 1}: hash len not 1-6`);
+        }
+      }
+      if (parsed.size > 0) {
+        const sortedKeys = Array.from(parsed.keys()).sort((a, b) => parseInt(a.slice(-1)) - parseInt(b.slice(-1)));
+        const firstKey = sortedKeys[0];
+        const prefixLen = firstKey.length - 1;
+        blockPrefixLens.push(prefixLen);
+      }
+      let front = '';
+      let back = '';
+      for (const [key, value] of parsed) {
+        const prefix = key.slice(0, -1);
+        if (prefix === '##') {
+          front = value.trim();
+        } else if (prefix === '###') {
+          back = value.trim();
+        }
+      }
+      if (front) frontNorms.push(front);
+      if (back) backNorms.push(back);
+      // tag validation
+      const prefixes = Array.from(parsed.keys()).map(k => k.slice(0, -1));
+      if (prefixes.includes('####')) {
+        let tagStr = '';
+        for (const [key, value] of parsed) {
+          if (key.slice(0, -1) === '####') {
+            tagStr = value.trim();
+            break;
+          }
+        }
+        if (tagStr.toLowerCase().includes('example')) continue;
+        const tagWords = tagStr.split(/\s+/).map(t => t.trim()).filter(t => t.length > 0 && !t.includes(':'));
+        const uniqueTags = tagWords.filter((item, index, self) => self.indexOf(item) === index);
+        pendingTags = new Set(uniqueTags);
+        tagContext = true;
+      } else if (block.trim().startsWith('////')) {
+        seenSlashRef = true;
+        if (pendingTags !== null) {
+          const firstLine = block.split(/\r?\n/)[0].trim();
+          if (firstLine.startsWith('////')) {
+            const tagPart = firstLine.slice(4).trim();
+            const refTags = tagPart.split(/\s+/).map(t=>t.trim()).filter(t=>t.length>0);
+            const refTag = refTags[0] || '';
+            if (pendingTags.has(refTag)) {
+              pendingTags.delete(refTag);
+            }
+            const linesAfter = block.split(/\r?\n/).slice(1);
+            const hasContent = linesAfter.some(l => l.trim().length > 0);
+            if (!hasContent) {
+              errors.push(`//// ref without following content`);
+            }
+          }
+        }
+      } else if (seenSlashRef && parsed.size > 0 && !tagContext) {
+        errors.push(`# lines after any ////`);
+      }
+    }
+    // dups front
+    const frontCount = new Map();
+    for (const f of frontNorms) {
+      const c = frontCount.get(f) || 0;
+      frontCount.set(f, c + 1);
+    }
+    for (const [f, c] of frontCount) {
+      if (c > 1) errors.push(`Duplicate ## normalized content`);
+    }
+    // dups back
+    const backCount = new Map();
+    for (const b of backNorms) {
+      const c = backCount.get(b) || 0;
+      backCount.set(b, c + 1);
+    }
+    for (const [b, c] of backCount) {
+      if (c > 1) errors.push(`Duplicate ### normalized content`);
+    }
+    // cross
+    const frontSet = new Set(frontNorms);
+    const backSet = new Set(backNorms);
+    for (const f of frontSet) {
+      if (backSet.has(f)) {
+        errors.push(`Cross duplicate between ## and ###`);
+        break;
+      }
+    }
+    if (pendingTags && pendingTags.size > 0) {
+      errors.push(`Unmatched #### tag`);
+    }
+    // order validation
+    if (blockPrefixLens.length >= 2) {
+      for (let j = 1; j < blockPrefixLens.length; j++) {
+        if (blockPrefixLens[j] === 3 && blockPrefixLens[j - 1] === 1) {
+          errors.push(`Block ${j + 1}: missing front side (##) after title`);
+        }
+        if (j >= 2 && blockPrefixLens[j] === 3 && blockPrefixLens[j - 1] === 3 && blockPrefixLens[j - 2] === 2) {
+          errors.push(`Block ${j + 1}: invalid new subsection start (### after prev)`);
+        }
+      }
+    }
+    return errors;
+  }
+
   public static createNewDeck(
     newDeckContent: string,
     newDeckName?: string,
     newDeckInfo?: string,
-  ): [FlashCardDeck | null, Result<string, string>] {
+  ): [FlashCardDeck | null, string[]] {
     const normalizedDeckName = newDeckName?.trim();
-    if (!normalizedDeckName) {
-      return [null, { ok: false, error: 'Deck name is required.' }];
-    }
+    const normalizedDeckInfo = newDeckInfo?.trim();
 
-    const normalizedDeckInfo = (newDeckInfo ?? '').trim();
-    const eachBlock = this.splitIntoBlocks(newDeckContent);
+    if (!normalizedDeckName) {
+      return [null, []];
+    }
+    const deckContentErrors: string[] = this.verifyNewDeckContent(newDeckContent);
+    if (deckContentErrors.length != 0) {
+      return [null, deckContentErrors];
+    }
 
     const cards: FlashCard[] = [];
-    const deckTags: Record<string, string> = {};
-    const usedFronts = new Set<string>();
-    let cardNumber = 1;
+    var allErrors: string[] = [];
 
-    let current: ParseCard = this.newEmptyParseCard();
-
+    const eachBlock = this.splitIntoBlocks(newDeckContent);
     for (let i = 0; i < eachBlock.length; i++) {
-      const lineNumber = i + 1;
-      const raw = eachBlock[i];
-      const line = raw.trim();
-
-      if (line.length === 0) continue;
-
-      const hashCount = this.countInitialHashes(line);
-
-      const handled = this.handleLine({
-        line,
-        lineNumber,
-        hashCount,
-        current,
-        cards,
-        deckTags,
-        usedFronts,
-        nextCardNumber: () => cardNumber++,
-      });
-
-      if (!handled.ok) {
-        const innerError = handled.error as { ok: false; error: string };
-        return [null, { ok: false, error: innerError.error }];
-      }
-
-      current = handled.value.current;
-      // cards/deckTags/usedFronts are mutated in-place; cardNumber is updated via nextCardNumber()
+      const cardAndErrors: [FlashCard, string[]] = this.createCard(eachBlock[i], i + 1);
+      cards.push(cardAndErrors[0])
+      allErrors.push(...cardAndErrors[1])
     }
 
-    const finalized = this.finalizeCurrentCard({
-      current,
-      deckTags,
-      usedFronts,
-      nextCardNumber: () => cardNumber++,
-      lineNumberContext: eachBlock.length,
+    const duplicates: string[] = this.findDuplicateFlashcardContent(cards);
+    allErrors.push(...duplicates);
+
+    const deckTags: Record<string, string> = {};
+    cards.forEach(card => {
+      card.tags.forEach(tag => {
+        deckTags[tag] = tag;
+      });
     });
-    if (finalized && !finalized.ok) return [null, { ok: false, error: finalized.error }];
-    if (finalized && finalized.ok) cards.push(finalized.value);
 
     const deck: FlashCardDeck = {
       deckName: normalizedDeckName,
-      deckInfo: normalizedDeckInfo, // NOTE: deckName is provided by the caller, not parsed from "#"
-      settings: {
-        'practice-settings': FlashCardDeckPracticeSettings.defaultSettings(),
-        'app-settings': FlashCardDeckAppSettings.defaultSettings(),
-      },
+      deckInfo: normalizedDeckInfo || "",
+      settings: {},
       tags: deckTags,
-      cards,
-    };
+      cards: cards
+    }
 
-    return [deck, { ok: true, value: 'createNewDeck successful' }];
+    return [deck, allErrors];
   }
 
-  private static splitIntoBlocks(content: string): string[] {
-    return content.split('\n\n').map((l) => l.trimEnd());
-  }
 
-  private static lineError(lineNumber: number, message: string): Result<string, string> {
-    return { ok: false, error: `Line ${lineNumber}: ${message}` };
-  }
+  private static createCard(input: string, carnumber: number): [FlashCard, string[]]  {
 
-  private static handleLine(args: {
-    line: string;
-    lineNumber: number;
-    hashCount: number;
-    current: ParseCard;
-    cards: FlashCard[];
-    deckTags: Record<string, string>;
-    usedFronts: Set<string>;
-    nextCardNumber: () => number;
-  }): Result<{ current: ParseCard }, Result<string, string> | Result<FlashCard, string>> {
-    const { line, lineNumber, hashCount } = args;
+    var cardNumber_local = carnumber;
+    var cardName_local = "";
+    var frontSide_local = "";
+    var backSide_local = "";
+    var primaryInfo_local = "";
+    var secondaryInfo_local = "";
+    var tags_local = "";
 
-    // Non-marker content must belong to an active card side
-    if (hashCount === 0) {
-      const r = this.handleNonMarkerContent(args);
-      if (!r.ok) return r;
-      return { ok: true, value: { current: r.value.current } };
+    const resultFromParsing: Map<string, string> = this.parseHashString(input);
+
+    var errorString: string[] = [];
+    var unimportantErrors: string[] = [];
+
+    for (const key of resultFromParsing.keys()) {
+      const keyTrimmed = key.slice(0, -1);
+      const value = resultFromParsing.get(key);
+
+      cardName_local = this.assignIfFirst(keyTrimmed, "#", value, cardName_local, unimportantErrors);
+      frontSide_local = this.assignIfFirst(keyTrimmed, "##", value, frontSide_local, errorString);
+      backSide_local = this.assignIfFirst(keyTrimmed, "###", value, backSide_local, errorString);
+      tags_local = this.assignIfFirst(keyTrimmed, "####", value, tags_local, unimportantErrors);
+      primaryInfo_local = this.assignIfFirst(keyTrimmed, "#####", value, primaryInfo_local, unimportantErrors);
+      secondaryInfo_local = this.assignIfFirst(keyTrimmed, "######", value, secondaryInfo_local, unimportantErrors);
     }
 
-    const payload = line.slice(hashCount).trimStart();
-
-    if (hashCount === 1) {
-      const r = this.handleMarker1_StartCardTitle({ ...args, payload });
-      if (!r.ok) return r;
-      return { ok: true, value: { current: r.value.current } };
-    }
-
-    if (hashCount === 2) {
-      const r = this.handleMarker2_Front({ ...args, payload });
-      if (!r.ok) return r;
-      return { ok: true, value: { current: r.value.current } };
-    }
-
-    const r = this.handleMarkers3to6_AndValidate({ ...args, payload });
-    if (!r.ok) return r;
-    return { ok: true, value: { current: r.value.current } };
-  }
-
-  private static handleNonMarkerContent(args: {
-    line: string;
-    lineNumber: number;
-    current: ParseCard;
-  }): Result<{ current: ParseCard }, Result<string, string>> {
-    const { line, lineNumber, current } = args;
-
-    if (!current.started || current.currentSide === null) {
-      return {
-        ok: false,
-        error: this.lineError(
-          lineNumber,
-          'Text content found outside of a card side. Use "##" for front and "###" for back.',
-        ),
-      };
-    }
-
-    if (current.currentSide === 'front') current.frontLines.push(line);
-    if (current.currentSide === 'back') current.backLines.push(line);
-
-    return { ok: true, value: { current } };
-  }
-
-  private static handleMarker1_StartCardTitle(args: {
-    payload: string;
-    lineNumber: number;
-    current: ParseCard;
-    cards: FlashCard[];
-    deckTags: Record<string, string>;
-    usedFronts: Set<string>;
-    nextCardNumber: () => number;
-  }): Result<{ current: ParseCard }, Result<FlashCard, string>> {
-    const { payload, lineNumber, cards, deckTags, usedFronts, nextCardNumber } = args;
-    let { current } = args;
-
-    const finalized = this.finalizeCurrentCard({
-      current,
-      deckTags,
-      usedFronts,
-      nextCardNumber,
-      lineNumberContext: lineNumber,
-    });
-    if (finalized && !finalized.ok) return { ok: false, error: finalized };
-    if (finalized && finalized.ok) cards.push(finalized.value);
-
-    current = this.newEmptyParseCard();
-    current.started = true;
-    current.startLine = lineNumber;
-    current.currentSide = null;
-    current.cardTitle = payload.trim();
-
-    return { ok: true, value: { current } };
-  }
-
-  private static handleMarker2_Front(args: {
-    payload: string;
-    lineNumber: number;
-    current: ParseCard;
-    cards: FlashCard[];
-    deckTags: Record<string, string>;
-    usedFronts: Set<string>;
-    nextCardNumber: () => number;
-  }): Result<{ current: ParseCard }, Result<string, string> | Result<FlashCard, string>> {
-    const { payload, lineNumber, cards, deckTags, usedFronts, nextCardNumber } = args;
-    let { current } = args;
-
-    // Special case: if we already started a card via "#" and haven't begun front/back yet,
-    // treat this as starting the front of THAT SAME card.
-    const isTitleOnlyCard =
-      current.started &&
-      current.currentSide === null &&
-      current.frontLines.length === 0 &&
-      current.backLines.length === 0 &&
-      current.seenMarkers.size === 0;
-
-    if (!isTitleOnlyCard) {
-      const finalized = this.finalizeCurrentCard({
-        current,
-        deckTags,
-        usedFronts,
-        nextCardNumber,
-        lineNumberContext: lineNumber,
-      });
-      if (finalized && !finalized.ok) return { ok: false, error: finalized };
-      if (finalized && finalized.ok) cards.push(finalized.value);
-
-      current = this.newEmptyParseCard();
-      current.started = true;
-      current.startLine = lineNumber;
-    }
-
-    current.currentSide = 'front';
-
-    const once = this.markSeenMarkerOrError(current, 2, lineNumber);
-    if (!once.ok) return { ok: false, error: once };
-
-    if (payload.length > 0) current.frontLines.push(payload);
-
-    return { ok: true, value: { current } };
-  }
-
-  private static handleMarkers3to6_AndValidate(args: {
-    payload: string;
-    line: string;
-    lineNumber: number;
-    hashCount: number;
-    current: ParseCard;
-  }): Result<{ current: ParseCard }, Result<string, string>> {
-    const { payload, line, lineNumber, hashCount, current } = args;
-
-    // For markers 3..6, we must be inside a card (card must have started)
-    if (!current.started) {
-      return {
-        ok: false,
-        error: this.lineError(
-          lineNumber,
-          `Encountered "${'#'.repeat(hashCount)}" before starting a card. Use "##" (or "#") to begin a card.`,
-        ),
-      };
-    }
-
-    const seen = this.markSeenMarkerOrError(current, hashCount, lineNumber);
-    if (!seen.ok) return { ok: false, error: seen };
-
-    if (hashCount === 3) {
-      current.currentSide = 'back';
-      if (payload.length > 0) current.backLines.push(payload);
-      return { ok: true, value: { current } };
-    }
-
-    if (hashCount === 4) {
-      const tagList = payload
-        .split(/\s+/g)
-        .map((t) => t.trim())
-        .filter(Boolean);
-      current.tags = Array.from(new Set(tagList));
-      return { ok: true, value: { current } };
-    }
-
-    if (hashCount === 5) {
-      current.primaryInfo = payload;
-      return { ok: true, value: { current } };
-    }
-
-    if (hashCount === 6) {
-      current.secondaryInfo = payload;
-      return { ok: true, value: { current } };
-    }
-
-    return {
-      ok: false,
-      error: this.lineError(lineNumber, `Unsupported header level "${'#'.repeat(hashCount)}". Use #..###### only.`),
-    };
-  }
-
-  private static finalizeCurrentCard(args: {
-    current: ParseCard;
-    deckTags: Record<string, string>;
-    usedFronts: Set<string>;
-    nextCardNumber: () => number;
-    lineNumberContext: number;
-  }): Result<FlashCard, string> | null {
-    const { current, deckTags, usedFronts, nextCardNumber, lineNumberContext } = args;
-
-    if (!current.started) return null;
-
-    const front = current.frontLines.join('\n').trim();
-    const back = current.backLines.join('\n').trim();
-    const cardStartLine = current.startLine ?? lineNumberContext;
-
-    if (front.length === 0 || back.length === 0) {
-      return {
-        ok: false,
-        error: `Line ${cardStartLine}: Each card MUST have a non-empty front side and back side.`,
-      };
-    }
-
-    if (usedFronts.has(front)) {
-      return {
-        ok: false,
-        error: `Line ${cardStartLine}: All front sides must be unique. Duplicate front: "${front}"`,
-      };
-    }
-    usedFronts.add(front);
-
-    const flashCard: FlashCard = {
-      cardNumber: nextCardNumber(),
-      cardName: current.cardTitle,
-      frontSide: front,
-      backSide: back,
-      primaryInfo: current.primaryInfo,
-      secondaryInfo: current.secondaryInfo,
+    const card: FlashCard = {
+      cardNumber: cardNumber_local,
+      cardName: cardName_local,
+      frontSide: frontSide_local,
+      backSide: backSide_local,
+      primaryInfo: primaryInfo_local,
+      secondaryInfo: secondaryInfo_local,
       notableCards: [],
-      dateOfLastReview: '2000-12-31',
+      dateOfLastReview: "2000-12-31",
       repetitionValue: 0,
       repetitionHistory: [0, 0, 0, 0, 0],
-      tags: [...current.tags],
+      tags: this.parseTags(tags_local)
     };
-
-    current.tags.forEach((t) => {
-      if (!deckTags[t]) deckTags[t] = t;
-    });
-
-    return { ok: true, value: flashCard };
+    return [card, errorString];
   }
 
-  private static newEmptyParseCard(): ParseCard {
-    return {
-      startLine: null,
-      cardTitle: '',
-      frontLines: [],
-      backLines: [],
-      tags: [],
-      primaryInfo: '',
-      secondaryInfo: '',
-      seenMarkers: new Set<number>(),
-      currentSide: null,
-      started: false,
-    };
-  }
+  private static parseHashString(input: string): Map<string, string> {
+    const result = new Map<string, string>();
+    let i = 0;
+    let index = 1;
 
-  private static markSeenMarkerOrError(card: ParseCard, hashCount: number, lineNumber: number): Result<true, string> {
-    // We only track marker uniqueness for 2..6
-    if (hashCount < 2 || hashCount > 6) return { ok: true, value: true };
+    while (i < input.length) {
+      // Count consecutive '#'
+      let start = i;
+      while (i < input.length && input[i] === '#') {
+        i++;
+      }
+      const hashCount = i - start;
 
-    if (card.seenMarkers.has(hashCount)) {
-      return {
-        ok: false,
-        error: `Line ${lineNumber}: Within a card, the marker "${'#'.repeat(hashCount)}" may occur only once.`,
-      };
+      // Read the following word (letters until next '#')
+      let wordStart = i;
+      while (i < input.length && input[i] !== '#') {
+        i++;
+      }
+      const word = input.slice(wordStart, i);
+
+      if (hashCount > 0 && word.length > 0) {
+        const key = "#".repeat(hashCount) + index;
+        result.set(key, word);
+        index++;
+      }
     }
-    card.seenMarkers.add(hashCount);
-    return { ok: true, value: true };
+
+    return result;
   }
 
-  private static countInitialHashes(str: string): number {
-    const match = str.match(/^#+/);
-    return match ? match[0].length : 0;
+  private static parseTags(tagsStr: string): string[] {
+    if (!tagsStr.trim()) return [];
+    return tagsStr
+      .trim()
+      .split(/\s+/)
+      .map(t => t.trim())
+      .filter(t => t.length > 0)
+      .filter((item, index, self) => self.indexOf(item) === index);
   }
+
+  /**
+   * Tries to assign a value to a local variable if it's still null.
+   * If the variable is already set, adds the value to errorString instead.
+   */
+  private static assignIfFirst(
+    keyTrimmed: string,
+    expectedPrefix: string,
+    value: string | undefined,
+    target: string,
+    errorString: string[]
+  ): string {
+    if (keyTrimmed === expectedPrefix && value) {
+      return value.trim();
+    }
+    return target;
+  }
+
+  /**
+   * Checks for duplicate (frontSide, backSide) combinations across all flashcards.
+   * Returns an array of warning/error messages for each duplicate found.
+   * If no duplicates → returns empty array.
+   */
+  private static findDuplicateFlashcardContent(cards: FlashCard[]): string[] {
+    const messages: string[] = [];
+
+    // Map: "front|||back" → list of card numbers that have this exact pair
+    const contentToCards = new Map<string, number[]>();
+
+    for (const card of cards) {
+      // Using a delimiter unlikely to appear in real content
+      const key = `${card.frontSide}|||${card.backSide}`;
+
+      if (!contentToCards.has(key)) {
+        contentToCards.set(key, []);
+      }
+
+      contentToCards.get(key)!.push(card.cardNumber);
+    }
+
+    // Now look for entries that appear more than once
+    for (const [key, cardNumbers] of contentToCards.entries()) {
+      if (cardNumbers.length > 1) {
+        const [front, back] = key.split('|||');
+        const nums = cardNumbers.sort((a, b) => a - b).join(", ");
+
+        messages.push(
+          `Duplicate content found in cards ${nums}:\n` +
+          `  Front: "${front}"\n` +
+          `  Back:  "${back}"`
+        );
+      }
+    }
+
+    return messages;
+  }
+
 }

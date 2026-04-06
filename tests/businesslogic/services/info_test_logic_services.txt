@@ -1,2 +1,0 @@
-Folder to contain all tests related to the businesslogic
-
