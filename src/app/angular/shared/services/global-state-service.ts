@@ -328,9 +328,9 @@ export class GlobalStateService {
         this.setFlashCardDeck(deckWithSettings);
       }
 
-      if (result.length == 0) {
-        return { ok: false, error: "error: No Deck name" };
-      }else {
+      if (newDeck && result.length == 0) {
+        return { ok: true, value: 'Deck created successfully' };
+      } else {
         const errorMessages: string = "errors: " + result.join(', ');
         return { ok: false, error: errorMessages };
       }

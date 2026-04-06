@@ -1,0 +1,43 @@
+jest.mock('@angular/core', () => ({
+  Injectable: () => (target: any) => target,
+}));
+
+import { GlobalStateService } from '../src/app/angular/shared/services/global-state-service';
+
+const minimalContent = '## Front one\n### Back one\n\n## Front two\n### Back two';
+
+describe('GlobalStateService.createNewDeckState', () => {
+  let service: GlobalStateService;
+
+  beforeEach(() => {
+    service = new GlobalStateService();
+  });
+
+  it('returns ok:true and sets deck when valid name and content are provided', () => {
+    // Regression: previously the success branch returned { ok: false, error: "error: No Deck name" }
+    // even when the deck was created successfully.
+    const result = service.createNewDeckState(minimalContent, 'My Deck', '');
+    expect(result.ok).toBe(true);
+    expect((result as any).value).toBe('Deck created successfully');
+    expect(service.getState().practiceSession.deck).not.toBeNull();
+    expect(service.getState().practiceSession.deck!.deckName).toBe('My Deck');
+  });
+
+  it('returns ok:false with "Deck name is required." when name is empty', () => {
+    const result = service.createNewDeckState(minimalContent, '', '');
+    expect(result.ok).toBe(false);
+    expect((result as any).error).toBe('Deck name is required.');
+  });
+
+  it('returns ok:false with "Deck name is required." when name is whitespace', () => {
+    const result = service.createNewDeckState(minimalContent, '   ', '');
+    expect(result.ok).toBe(false);
+    expect((result as any).error).toBe('Deck name is required.');
+  });
+
+  it('returns ok:false with "Please enter deck content." when content is empty', () => {
+    const result = service.createNewDeckState('', 'My Deck', '');
+    expect(result.ok).toBe(false);
+    expect((result as any).error).toBe('Please enter deck content.');
+  });
+});
