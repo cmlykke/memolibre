@@ -161,16 +161,28 @@ export class FlashCardDeckCreate {
     var allErrors: string[] = [];
 
     const eachBlock = this.splitIntoBlocks(newDeckContent);
+    const allLines = newDeckContent.split(/\r?\n/);
+    // Compute the starting line number (1-based) of each block
+    const blockStartLines: number[] = [];
+    {
+      let lineIdx = 0;
+      for (const block of eachBlock) {
+        blockStartLines.push(lineIdx + 1);
+        lineIdx += block.split(/\r?\n/).length + 1; // +1 for the blank separator
+      }
+    }
+    const cardLineNumbers: number[] = [];
     let cardNumber = 1;
     for (let i = 0; i < eachBlock.length; i++) {
       const block = eachBlock[i];
       if (!block.trim() || block.trim().startsWith('////')) continue;
       const cardAndErrors: [FlashCard, string[]] = this.createCard(block, cardNumber++);
       cards.push(cardAndErrors[0]);
+      cardLineNumbers.push(blockStartLines[i]);
       allErrors.push(...cardAndErrors[1]);
     }
 
-    const duplicates: string[] = this.findDuplicateFlashcardContent(cards);
+    const duplicates: string[] = this.findDuplicateFlashcardContent(cards, cardLineNumbers);
     allErrors.push(...duplicates);
 
     const deckTags: Record<string, string> = {};
@@ -326,13 +338,14 @@ export class FlashCardDeckCreate {
    * Returns an array of warning/error messages for each duplicate found.
    * If no duplicates → returns empty array.
    */
-  private static findDuplicateFlashcardContent(cards: FlashCard[]): string[] {
+  private static findDuplicateFlashcardContent(cards: FlashCard[], cardLineNumbers?: number[]): string[] {
     const messages: string[] = [];
 
-    // Map: "front|||back" → list of card numbers that have this exact pair
-    const contentToCards = new Map<string, number[]>();
+    // Map: "front|||back" → list of {cardNumber, lineNumber} for cards that have this exact pair
+    const contentToCards = new Map<string, { cardNumber: number; lineNumber: number }[]>();
 
-    for (const card of cards) {
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
       // Using a delimiter unlikely to appear in real content
       const key = `${card.frontSide}|||${card.backSide}`;
 
@@ -340,17 +353,22 @@ export class FlashCardDeckCreate {
         contentToCards.set(key, []);
       }
 
-      contentToCards.get(key)!.push(card.cardNumber);
+      contentToCards.get(key)!.push({
+        cardNumber: card.cardNumber,
+        lineNumber: cardLineNumbers ? cardLineNumbers[i] : 0
+      });
     }
 
     // Now look for entries that appear more than once
-    for (const [key, cardNumbers] of contentToCards.entries()) {
-      if (cardNumbers.length > 1) {
+    for (const [key, entries] of contentToCards.entries()) {
+      if (entries.length > 1) {
         const [front, back] = key.split('|||');
-        const nums = cardNumbers.sort((a, b) => a - b).join(", ");
+        const sorted = entries.sort((a, b) => a.cardNumber - b.cardNumber);
+        const nums = sorted.map(e => e.cardNumber).join(", ");
+        const lines = sorted.map(e => e.lineNumber).join(", ");
 
         messages.push(
-          `Duplicate content found in cards ${nums}:\n` +
+          `Duplicate content found in cards ${nums} (starting at lines ${lines}):\n` +
           `  Front: "${front}"\n` +
           `  Back:  "${back}"`
         );

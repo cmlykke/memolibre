@@ -95,9 +95,34 @@ describe('FlashCardDeckCreate', () => {
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
       expect(errors.length).toBe(1);
       expect(errors[0]).toContain('Duplicate content found in cards 1, 2');
+      expect(errors[0]).toContain('starting at lines');
       expect(errors[0]).toContain('Front: "Dup Front"');
       expect(errors[0]).toContain('Back:  "Dup Back"');
       mockVerify.mockRestore();
+    });
+
+    it('duplicate error message includes correct line numbers for two-card deck', () => {
+      // Card 1 starts at line 1; card 2 starts at line 4 (2 content lines + 1 blank separator)
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const dupContent = '## Dup Front\n### Dup Back\n\n## Dup Front\n### Dup Back';
+      const [, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+      mockVerify.mockRestore();
+      expect(errors.length).toBe(1);
+      expect(errors[0]).toContain('starting at lines 1, 4');
+    });
+
+    it('duplicate error message includes correct line numbers for three-card deck', () => {
+      // Card 1: line 1, Card 2: line 4, Card 3: line 7 (each block is 2 lines + 1 blank)
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const dupContent =
+        '## Dup Front\n### Dup Back\n\n' +
+        '## Other Front\n### Other Back\n\n' +
+        '## Dup Front\n### Dup Back';
+      const [, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+      mockVerify.mockRestore();
+      expect(errors.length).toBe(1);
+      expect(errors[0]).toContain('cards 1, 3');
+      expect(errors[0]).toContain('starting at lines 1, 7');
     });
 
     it('handles empty content', () => {
