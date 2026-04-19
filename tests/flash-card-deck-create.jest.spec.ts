@@ -207,5 +207,88 @@ describe('FlashCardDeckCreate', () => {
       mockVerify.mockRestore();
       expect(deck!.tags['orphan']).toBe('Orphan description');
     });
+
+    // --- New-format tests: heading on one line, content on next line(s) ---
+
+    it('parses card where ## and ### content are on the next line', () => {
+      const content = '##\nsome front text\n###\nsome back text';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.cards.length).toBe(1);
+      expect(deck!.cards[0].frontSide).toBe('some front text');
+      expect(deck!.cards[0].backSide).toBe('some back text');
+    });
+
+    it('parses card where content spans multiple lines after ##', () => {
+      const content = '##\nline one\nline two\n###\nback text';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.cards[0].frontSide).toBe('line one\nline two');
+      expect(deck!.cards[0].backSide).toBe('back text');
+    });
+
+    it('parses card where back content spans multiple lines after ###', () => {
+      const content = '##\nfront text\n###\nback line one\nback line two';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.cards[0].frontSide).toBe('front text');
+      expect(deck!.cards[0].backSide).toBe('back line one\nback line two');
+    });
+
+    it('parses mixed format: inline content on ## line and next-line content on ###', () => {
+      const content = '## inline front\n###\nnext-line back';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.cards[0].frontSide).toBe('inline front');
+      expect(deck!.cards[0].backSide).toBe('next-line back');
+    });
+
+    it('parses all 6 subsections with next-line content format', () => {
+      const content =
+        '#\ncard name\n' +
+        '##\nfront text\n' +
+        '###\nback text\n' +
+        '####\ntag1 tag2\n' +
+        '#####\nprimary info\n' +
+        '######\nsecondary info';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      const card = deck!.cards[0];
+      expect(card.cardName).toBe('card name');
+      expect(card.frontSide).toBe('front text');
+      expect(card.backSide).toBe('back text');
+      expect(card.tags).toEqual(['tag1', 'tag2']);
+      expect(card.primaryInfo).toBe('primary info');
+      expect(card.secondaryInfo).toBe('secondary info');
+    });
+
+    it('parses two cards both using next-line format', () => {
+      const content = '##\nFront one\n###\nBack one\n\n##\nFront two\n###\nBack two';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.cards.length).toBe(2);
+      expect(deck!.cards[0].frontSide).toBe('Front one');
+      expect(deck!.cards[0].backSide).toBe('Back one');
+      expect(deck!.cards[1].frontSide).toBe('Front two');
+      expect(deck!.cards[1].backSide).toBe('Back two');
+    });
+
+    it('next-line format with //// tag section', () => {
+      const content =
+        '##\nFront1\n###\nBack1\n####\ngeron1\n\n//// geron1\nChapter description';
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      mockVerify.mockRestore();
+      expect(deck!.cards[0].frontSide).toBe('Front1');
+      expect(deck!.cards[0].backSide).toBe('Back1');
+      expect(deck!.cards[0].tags).toEqual(['geron1']);
+      expect(deck!.tags['geron1']).toBe('Chapter description');
+    });
   });
 });

@@ -26,6 +26,15 @@ export class FlashCardDeckCreate {
     for (let i = 0; i < blocks.length; i++) {
       const block = blocks[i];
       if (!block.trim()) continue;
+      // Check for lines with more than 6 leading hashes (invalid)
+      for (const line of block.split(/\r?\n/)) {
+        const trimmed = line.trimStart();
+        const tooManyMatch = trimmed.match(/^(#{7,})/);
+        if (tooManyMatch) {
+          errors.push(`Block ${i + 1}: hash len not 1-6`);
+          break;
+        }
+      }
       const parsed = this.parseHashString(block);
       for (const key of parsed.keys()) {
         const hlen = key.length - 1;
@@ -241,30 +250,46 @@ export class FlashCardDeckCreate {
 
   private static parseHashString(input: string): Map<string, string> {
     const result = new Map<string, string>();
-    let i = 0;
     let index = 1;
 
-    while (i < input.length) {
-      // Count consecutive '#'
-      let start = i;
-      while (i < input.length && input[i] === '#') {
-        i++;
-      }
-      const hashCount = i - start;
+    const lines = input.split('\n');
+    let currentHashCount = 0;
+    let currentContentLines: string[] = [];
 
-      // Read the following word (letters until next '#')
-      let wordStart = i;
-      while (i < input.length && input[i] !== '#') {
-        i++;
+    const flushSection = () => {
+      if (currentHashCount > 0) {
+        const content = currentContentLines.join('\n').trim();
+        if (content.length > 0) {
+          const key = '#'.repeat(currentHashCount) + index;
+          result.set(key, content);
+          index++;
+        }
+        currentHashCount = 0;
+        currentContentLines = [];
       }
-      const word = input.slice(wordStart, i);
+    };
 
-      if (hashCount > 0 && word.length > 0) {
-        const key = "#".repeat(hashCount) + index;
-        result.set(key, word);
-        index++;
+    for (const line of lines) {
+      // Check if line starts with 1-6 '#' (and is not more than 6)
+      const hashMatch = line.match(/^(#{1,6})(.*)/);
+      if (hashMatch) {
+        flushSection();
+        currentHashCount = hashMatch[1].length;
+        const rest = hashMatch[2].trim();
+        if (rest.length > 0) {
+          currentContentLines.push(rest);
+        }
+      } else if (line.startsWith('////')) {
+        // //// line signals end of card block
+        flushSection();
+      } else {
+        if (currentHashCount > 0) {
+          currentContentLines.push(line);
+        }
       }
     }
+
+    flushSection();
 
     return result;
   }
