@@ -124,9 +124,9 @@ export class FlashCardDeckCreate {
         break;
       }
     }
-    if (pendingTags && pendingTags.size > 0) {
-      errors.push(`Unmatched #### tag`);
-    }
+    //if (pendingTags && pendingTags.size > 0) {
+    //  errors.push(`Unmatched #### tag` + );
+    //}
     // order validation
     if (blockPrefixLens.length >= 2) {
       for (let j = 1; j < blockPrefixLens.length; j++) {

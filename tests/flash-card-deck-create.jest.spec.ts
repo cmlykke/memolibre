@@ -62,7 +62,7 @@ describe('FlashCardDeckCreate', () => {
       expect(deck!.deckInfo).toBe('Test Info');
     });
 
-    const deckWithTags = `## Front1
+    const deckWithTags_fail = `## Front1
 ### Back1
 #### math physics
 
@@ -70,9 +70,31 @@ describe('FlashCardDeckCreate', () => {
 ### Back2
 #### physics chem`;
 
+    it('This will fail, since the tags havnt been defined', () => {
+      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(deckWithTags_fail, 'name');
+      mockVerify.mockRestore();
+
+      expect(deck).toBeNull();
+      expect(errors).toEqual([]);
+    });
+
+    const deckWithTags_succede = `## Front1
+### Back1
+#### math physics
+
+## Front2
+### Back2
+#### physics chem
+//// math this is math
+//// physics about physics
+//// chem some chemistry
+`;
+
+
     it('parses tags from cards and collects unique in deck.tags', () => {
       const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithTags, 'name');
+      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithTags_fail, 'name');
       mockVerify.mockRestore();
       const card1 = deck!.cards[0];
       expect(card1.tags).toEqual(['math', 'physics']);
