@@ -39,7 +39,7 @@ Back content1`;
     expect(result).toEqual(['Line 1: back side (###) without a corresponding front side (##)']);
   });
 
-  it('rejects duplicate ## normalized content', () => {
+  it('rejects duplicate ## content', () => {
     const input = `## same
 content here
 ### back one
@@ -48,10 +48,10 @@ content here
 content here
 ### back two`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 5: Duplicate ## normalized content']);
+    expect(result).toEqual(['Line 5: Duplicate ## content']);
   });
 
-  it('rejects duplicate ### normalized content', () => {
+  it('rejects duplicate ### content', () => {
     const input = `## front one
 ### dup
 backtext
@@ -60,7 +60,19 @@ backtext
 ### dup
 backtext`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 6: Duplicate ### normalized content']);
+    expect(result).toEqual(['Line 6: Duplicate ### content']);
+  });
+
+  it('treats a front as a duplicate after trimming the ends only', () => {
+    const input = `## same \n### back one\n\n## same\n### back two`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual(['Line 4: Duplicate ## content']);
+  });
+
+  it('does not treat different case or internal spaces as the same front', () => {
+    const input = `## Same\n### back one\n\n## same  text\n### back two\n\n## same text\n### back three`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual([]);
   });
 
   it('rejects cross duplicate between ## and ###', () => {

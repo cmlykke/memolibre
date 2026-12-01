@@ -101,8 +101,8 @@ chem info`;
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
       expect(deck).toBeNull();
       expect(errors).toEqual([
-        'Line 4: Duplicate ## normalized content',
-        'Line 5: Duplicate ### normalized content',
+        'Line 4: Duplicate ## content',
+        'Line 5: Duplicate ### content',
       ]);
     });
 
@@ -114,8 +114,8 @@ chem info`;
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
       expect(deck).toBeNull();
       expect(errors).toEqual([
-        'Line 7: Duplicate ## normalized content',
-        'Line 8: Duplicate ### normalized content',
+        'Line 7: Duplicate ## content',
+        'Line 8: Duplicate ### content',
       ]);
     });
 

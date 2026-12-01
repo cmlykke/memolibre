@@ -182,12 +182,12 @@ export class FlashCardDeckCreate {
     for (let n = 0; n < cards.length; n++) {
       const built = cards[n];
       if (frontSeen.has(built.frontSide)) {
-        errors.push(`Line ${sectionLines[n].front}: Duplicate ## normalized content`);
+        errors.push(`Line ${sectionLines[n].front}: Duplicate ## content`);
       } else {
         frontSeen.add(built.frontSide);
       }
       if (backSeen.has(built.backSide)) {
-        errors.push(`Line ${sectionLines[n].back}: Duplicate ### normalized content`);
+        errors.push(`Line ${sectionLines[n].back}: Duplicate ### content`);
       } else {
         backSeen.add(built.backSide);
       }
