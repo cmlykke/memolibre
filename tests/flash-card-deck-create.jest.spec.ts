@@ -62,48 +62,33 @@ describe('FlashCardDeckCreate', () => {
       expect(deck!.deckInfo).toBe('Test Info');
     });
 
-    const deckWithTags_fail = `## Front1
-### Back1
-#### math physics
-
-## Front2
-### Back2
-#### physics chem`;
-
-    it('This will fail, since the tags havnt been defined', () => {
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(deckWithTags_fail, 'name');
-      mockVerify.mockRestore();
-
-      expect(deck).toBeNull();
-      expect(errors).toEqual([]);
-    });
-
-    const deckWithTags_succede = `## Front1
+    const deckWithTags = `## Front1
 ### Back1
 #### math physics
 
 ## Front2
 ### Back2
 #### physics chem
-//// math this is math
-//// physics about physics
-//// chem some chemistry
-`;
 
+//// math
+math info
+
+//// physics
+physics info
+
+//// chem
+chem info`;
 
     it('parses tags from cards and collects unique in deck.tags', () => {
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithTags_fail, 'name');
-      mockVerify.mockRestore();
+      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithTags, 'name');
       const card1 = deck!.cards[0];
       expect(card1.tags).toEqual(['math', 'physics']);
       const card2 = deck!.cards[1];
       expect(card2.tags).toEqual(['physics', 'chem']);
       expect(deck!.tags).toEqual({
-        math: 'math',
-        physics: 'physics',
-        chem: 'chem'
+        math: 'math info',
+        physics: 'physics info',
+        chem: 'chem info'
       });
     });
 
@@ -301,7 +286,13 @@ describe('FlashCardDeckCreate', () => {
         '###\nback text\n' +
         '####\ntag1 tag2\n' +
         '#####\nprimary info\n' +
-        '######\nsecondary info';
+        '######\nsecondary info\n' +
+        '\n' +
+        '//// tag1\n' +
+        'tag1 info\n' +
+        '\n' +
+        '//// tag2\n' +
+        'tag2 info';
       const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
       const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
       mockVerify.mockRestore();

@@ -19,9 +19,6 @@ export class FlashCardDeckCreate {
     const errors: string[] = [];
     const frontNorms: string[] = [];
     const backNorms: string[] = [];
-    let pendingTags: Set<string> | null = null;
-    let seenSlashRef = false;
-    let tagContext = false;
     const blockPrefixLens: number[] = [];
     for (let i = 0; i < blocks.length; i++) {
       const block = blocks[i];
@@ -60,42 +57,6 @@ export class FlashCardDeckCreate {
       }
       if (front) frontNorms.push(front);
       if (back) backNorms.push(back);
-      // tag validation
-      const prefixes = Array.from(parsed.keys()).map(k => k.slice(0, -1));
-      if (prefixes.includes('####')) {
-        let tagStr = '';
-        for (const [key, value] of parsed) {
-          if (key.slice(0, -1) === '####') {
-            tagStr = value.trim();
-            break;
-          }
-        }
-        if (tagStr.toLowerCase().includes('example')) continue;
-        const tagWords = tagStr.split(/\s+/).map(t => t.trim()).filter(t => t.length > 0 && !t.includes(':'));
-        const uniqueTags = tagWords.filter((item, index, self) => self.indexOf(item) === index);
-        pendingTags = new Set(uniqueTags);
-        tagContext = true;
-      } else if (block.trim().startsWith('////')) {
-        seenSlashRef = true;
-        if (pendingTags !== null) {
-          const firstLine = (block.split(/\r?\n/).find(l => l.trim().length > 0) ?? '').trim();
-          if (firstLine.startsWith('////')) {
-            const tagPart = firstLine.slice(4).trim();
-            const refTags = tagPart.split(/\s+/).map(t=>t.trim()).filter(t=>t.length>0);
-            const refTag = refTags[0] || '';
-            if (pendingTags.has(refTag)) {
-              pendingTags.delete(refTag);
-            }
-            const linesAfter = block.split(/\r?\n/).slice(1);
-            const hasContent = linesAfter.some(l => l.trim().length > 0);
-            if (!hasContent) {
-              errors.push(`//// ref without following content`);
-            }
-          }
-        }
-      } else if (seenSlashRef && parsed.size > 0 && !tagContext) {
-        errors.push(`# lines after any ////`);
-      }
     }
     // dups front
     const frontCount = new Map();
@@ -124,9 +85,6 @@ export class FlashCardDeckCreate {
         break;
       }
     }
-    //if (pendingTags && pendingTags.size > 0) {
-    //  errors.push(`Unmatched #### tag` + );
-    //}
     // order validation
     if (blockPrefixLens.length >= 2) {
       for (let j = 1; j < blockPrefixLens.length; j++) {
@@ -138,6 +96,102 @@ export class FlashCardDeckCreate {
         }
       }
     }
+    errors.push(...this.verifyTagGlossaryRules(input));
+    return errors;
+  }
+
+  /**
+   * Tag glossary rules for verifyNewDeckContent:
+   * from the first //// line onward, no '#' character is allowed;
+   * every unique lowercase-alphanumeric #### tag needs exactly one //// line.
+   */
+  private static verifyTagGlossaryRules(input: string): string[] {
+    const lines = input.split(/\r?\n/);
+    const errors: string[] = [];
+
+    const firstSlash = lines.findIndex(line => line.startsWith('////'));
+    if (firstSlash !== -1) {
+      for (let i = firstSlash; i < lines.length; i++) {
+        if (lines[i].includes('#')) {
+          errors.push(`Line ${i + 1}: # character on or after a //// line`);
+        }
+      }
+    }
+
+    const tagLine = new Map<string, number>();
+    const tagOrder: string[] = [];
+    let collectingTags = false;
+
+    const collectTags = (text: string, lineNo: number) => {
+      for (const tag of text.trim().split(/\s+/).filter(part => part.length > 0)) {
+        if (!/^[a-z0-9]+$/.test(tag)) {
+          errors.push(`Line ${lineNo}: tag "${tag}" must contain only lowercase alphanumeric characters`);
+          continue;
+        }
+        if (!tagLine.has(tag)) {
+          tagLine.set(tag, lineNo);
+          tagOrder.push(tag);
+        }
+      }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const tagHeading = line.match(/^####([^#].*)?$/);
+      if (tagHeading) {
+        collectingTags = true;
+        collectTags(tagHeading[1] ?? '', i + 1);
+        continue;
+      }
+      if (!collectingTags) continue;
+      const endsSection = line.length === 0 || line.startsWith('////') || /^(#{1,6})/.test(line);
+      if (endsSection) {
+        collectingTags = false;
+        continue;
+      }
+      collectTags(line, i + 1);
+    }
+
+    const slashLines = new Map<string, number[]>();
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i].startsWith('////')) continue;
+      const rest = lines[i].slice(4).trim();
+      const words = rest.length === 0 ? [] : rest.split(/\s+/);
+      if (words.length !== 1) {
+        errors.push(`Line ${i + 1}: //// line must be followed by exactly one word, the tag`);
+        continue;
+      }
+      const found = slashLines.get(words[0]) ?? [];
+      found.push(i + 1);
+      slashLines.set(words[0], found);
+    }
+
+    for (const tag of tagOrder) {
+      const refs = slashLines.get(tag) ?? [];
+      if (refs.length === 0) {
+        errors.push(`Line ${tagLine.get(tag)}: tag "${tag}" must have exactly one //// line`);
+      } else if (refs.length > 1) {
+        for (let extra = 1; extra < refs.length; extra++) {
+          errors.push(`Line ${refs[extra]}: duplicate //// line for tag "${tag}"`);
+        }
+      }
+    }
+
+    const hasTagHeading = lines.some(line => /^####([^#]|$)/.test(line));
+    if (hasTagHeading) {
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].startsWith('////')) continue;
+        let hasContent = false;
+        for (let j = i + 1; j < lines.length; j++) {
+          if (lines[j].length === 0) break;
+          if (lines[j].trim().length > 0) hasContent = true;
+        }
+        if (!hasContent) {
+          errors.push(`Line ${i + 1}: //// ref without following content`);
+        }
+      }
+    }
+
     return errors;
   }
 
