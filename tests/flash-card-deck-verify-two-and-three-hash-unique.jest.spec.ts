@@ -4,67 +4,94 @@ describe('FlashCardDeckCreate.verifyNewDeckContent — two and three hash unique
   it('accepts unique ## content', () => {
     const input = `## Unique Front1
 Content1
+### Back1
 
 ## Unique Front2
-Content2`;
+Content2
+### Back2`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
     expect(result).toHaveLength(0);
   });
 
   it('accepts unique ### content', () => {
-    const input = `### Unique Back1
+    const input = `## Front1
+### Unique Back1
 Back content1
 
+## Front2
 ### Unique Back2
 Back content2`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
     expect(result).toHaveLength(0);
   });
 
+  it('rejects a card that has no back side', () => {
+    const input = `## Unique Front1
+Content1`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual(['Line 1: card must have a non-empty back side (###)']);
+  });
+
+  it('rejects a back side that has no front side', () => {
+    const input = `### Unique Back1
+Back content1`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual(['Line 1: back side (###) without a corresponding front side (##)']);
+  });
+
   it('rejects duplicate ## normalized content', () => {
     const input = `## same
 content here
+### back one
 
 ## same
-content here`;  // normalized same
+content here
+### back two`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(1);
+    expect(result).toEqual(['Line 5: Duplicate ## normalized content']);
   });
 
   it('rejects duplicate ### normalized content', () => {
-    const input = `### dup
+    const input = `## front one
+### dup
 backtext
 
+## front two
 ### dup
 backtext`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(1);
+    expect(result).toEqual(['Line 6: Duplicate ### normalized content']);
   });
 
   it('rejects cross duplicate between ## and ###', () => {
     const input = `## front
 text
-
 ### front
-text`;  // same normalized
+text`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(1);
+    expect(result).toEqual(['Cross duplicate between ## and ###']);
   });
 
-  it('skips empty content blocks', () => {
+  it('keeps blank lines inside the front instead of starting a new card', () => {
     const input = `## empty
 
 
 ### back`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
+    expect(result).toEqual([]);
+    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(deck!.cards).toHaveLength(1);
+    expect(deck!.cards[0].frontSide).toBe('empty');
+    expect(deck!.cards[0].backSide).toBe('back');
   });
 
-  it('stops at ////', () => {
+  it('stops cards at ////', () => {
     const input = `## before
+### back
 
-//// stop`;
+//// stop
+glossary text`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
+    expect(result).toEqual([]);
   });
 });

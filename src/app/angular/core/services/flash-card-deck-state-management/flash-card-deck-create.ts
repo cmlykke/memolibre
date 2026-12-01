@@ -1,122 +1,290 @@
 import { FlashCardDeck } from '../../../core/services/models/flashcarddeck';
 import { FlashCard } from '../../../core/services/models/flashcard';
-import { Result } from '../../../core/services/models/result';
-import { FlashCardDeckPracticeSettings } from './flash-card-deck-practice-settings';
-import { FlashCardDeckAppSettings } from './flash-card-deck-app-settings';
 
+/**
+ * A card section is a line that starts with 1–6 '#' characters.
+ * Blank lines belong to the current section. A later '#' or '##' starts
+ * another card. '////' starts the glossary and ends the cards.
+ */
 export class FlashCardDeckCreate {
 
-
-  private static splitIntoBlocks(content: string): string[] {
-    return content
-      .split(/\r?\n\r?\n/)
-      .map(l => l.trimEnd());
+  public static verifyNewDeckContent(input: string): string[] {
+    return this.parseDeck(input).errors;
   }
 
+  public static createNewDeck(
+    newDeckContent: string,
+    newDeckName?: string,
+    newDeckInfo?: string,
+  ): [FlashCardDeck | null, string[]] {
+    const normalizedDeckName = newDeckName?.trim();
+    const normalizedDeckInfo = newDeckInfo?.trim();
 
-  public static verifyNewDeckContent(input: string): string[] {
-    const blocks = this.splitIntoBlocks(input);
+    if (!normalizedDeckName) {
+      return [null, []];
+    }
+
+    const parsed = this.parseDeck(newDeckContent);
+    if (parsed.errors.length !== 0) {
+      return [null, parsed.errors];
+    }
+
+    const deckTags: Record<string, string> = {};
+    parsed.cards.forEach(card => {
+      card.tags.forEach(tag => {
+        deckTags[tag] = tag;
+      });
+    });
+    for (const entry of parsed.glossary) {
+      deckTags[entry.name] = entry.description;
+    }
+
+    const deck: FlashCardDeck = {
+      deckName: normalizedDeckName,
+      deckInfo: normalizedDeckInfo || '',
+      settings: {},
+      tags: deckTags,
+      cards: parsed.cards,
+    };
+    return [deck, []];
+  }
+
+  private static parseDeck(input: string): { cards: FlashCard[]; glossary: { name: string; description: string }[]; errors: string[] } {
+    const lines = input.split(/\r?\n/);
     const errors: string[] = [];
-    const frontNorms: string[] = [];
-    const backNorms: string[] = [];
-    const blockPrefixLens: number[] = [];
-    for (let i = 0; i < blocks.length; i++) {
-      const block = blocks[i];
-      if (!block.trim()) continue;
-      // Check for lines with more than 6 leading hashes (invalid)
-      for (const line of block.split(/\r?\n/)) {
-        const trimmed = line.trimStart();
-        const tooManyMatch = trimmed.match(/^(#{7,})/);
-        if (tooManyMatch) {
-          errors.push(`Block ${i + 1}: hash len not 1-6`);
-          break;
+    const cards: FlashCard[] = [];
+    const sectionLines: { front: number; back: number }[] = [];
+    const glossary: { name: string; description: string }[] = [];
+
+    let card: OpenCard | null = null;
+    let skipSection = false;
+    let inGlossary = false;
+    let gloss: { lineNo: number; name: string; lines: string[]; validName: boolean } | null = null;
+    let cardNumber = 1;
+
+    const closeCard = () => {
+      if (!card) return;
+      this.finishSection(card);
+      const frontMissing = !card.hasFront || card.front.trim() === '';
+      const backMissing = !card.hasBack || card.back.trim() === '';
+      if (frontMissing && !card.reportedMissingFront) {
+        errors.push(`Line ${card.frontLine || card.startLine}: card must have a non-empty front side (##)`);
+      }
+      if (backMissing && !card.reportedMissingBack) {
+        errors.push(`Line ${card.backLine || card.startLine}: card must have a non-empty back side (###)`);
+      }
+      if (!frontMissing && !backMissing) {
+        sectionLines.push({ front: card.frontLine, back: card.backLine });
+        cards.push(this.toFlashCard(card, cardNumber++));
+      }
+      card = null;
+      skipSection = false;
+    };
+
+    const closeGloss = () => {
+      if (!gloss || !gloss.validName) {
+        gloss = null;
+        return;
+      }
+      glossary.push({ name: gloss.name, description: gloss.lines.join('\n').trim() });
+      gloss = null;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lineNo = i + 1;
+
+      if (line.startsWith('////')) {
+        closeCard();
+        inGlossary = true;
+        closeGloss();
+        const rest = line.slice(4).trim();
+        const words = rest.length === 0 ? [] : rest.split(/\s+/);
+        gloss = { lineNo, name: words.length === 1 ? words[0] : '', lines: [], validName: words.length === 1 };
+        continue;
+      }
+
+      if (inGlossary) {
+        if (/^(#{7,})/.test(line)) {
+          errors.push(`Line ${lineNo}: hash len not 1-6`);
+        } else if (/^(#+)/.test(line)) {
+          errors.push(`Line ${lineNo}: card section after the glossary`);
+        } else if (gloss) {
+          gloss.lines.push(line);
         }
+        continue;
       }
-      const parsed = this.parseHashString(block);
-      for (const key of parsed.keys()) {
-        const hlen = key.length - 1;
-        if (hlen > 6 || hlen < 1) {
-          errors.push(`Block ${i + 1}: hash len not 1-6`);
-        }
+
+      if (/^(#{7,})/.test(line)) {
+        errors.push(`Line ${lineNo}: hash len not 1-6`);
+        continue;
       }
-      if (parsed.size > 0) {
-        const sortedKeys = Array.from(parsed.keys()).sort((a, b) => parseInt(a.slice(-1)) - parseInt(b.slice(-1)));
-        const firstKey = sortedKeys[0];
-        const prefixLen = firstKey.length - 1;
-        blockPrefixLens.push(prefixLen);
+
+      const marker = line.match(/^(#{1,6})(.*)$/);
+      if (!marker) {
+        if (card && card.section && !skipSection) card.buffer.push(line);
+        continue;
       }
-      let front = '';
-      let back = '';
-      for (const [key, value] of parsed) {
-        const prefix = key.slice(0, -1);
-        if (prefix === '##') {
-          front = value.trim();
-        } else if (prefix === '###') {
-          back = value.trim();
-        }
+
+      const level = marker[1].length;
+      const rest = marker[2];
+      skipSection = false;
+
+      if (level === 1 || (level === 2 && (!card || card.hasFront))) {
+        closeCard();
+        card = this.startCard(level, lineNo, rest);
+        continue;
       }
-      if (front) frontNorms.push(front);
-      if (back) backNorms.push(back);
+
+      if (!card) {
+        errors.push(level === 3
+          ? `Line ${lineNo}: back side (###) without a corresponding front side (##)`
+          : `Line ${lineNo}: section out of order`);
+        skipSection = true;
+        continue;
+      }
+
+      if (!card.hasFront && level >= 3) {
+        errors.push(`Line ${lineNo}: missing front side (##)`);
+        card.reportedMissingFront = true;
+        if (level === 3) this.openSection(card, level, lineNo, rest);
+        else skipSection = true;
+        continue;
+      }
+
+      if (level === 3 && card.hasBack) {
+        errors.push(`Line ${lineNo}: back side (###) without a corresponding front side (##)`);
+        skipSection = true;
+        continue;
+      }
+
+      if (!card.hasBack && level > 3) {
+        errors.push(`Line ${lineNo}: back side (###) must come before this section`);
+        card.reportedMissingBack = true;
+        skipSection = true;
+        continue;
+      }
+
+      if (level <= card.level) {
+        errors.push(`Line ${lineNo}: section out of order`);
+        skipSection = true;
+        continue;
+      }
+
+      this.openSection(card, level, lineNo, rest);
     }
-    // dups front
-    const frontCount = new Map();
-    for (const f of frontNorms) {
-      const c = frontCount.get(f) || 0;
-      frontCount.set(f, c + 1);
+
+    closeCard();
+    closeGloss();
+
+    const frontSeen = new Set<string>();
+    const backSeen = new Set<string>();
+    for (let n = 0; n < cards.length; n++) {
+      const built = cards[n];
+      if (frontSeen.has(built.frontSide)) {
+        errors.push(`Line ${sectionLines[n].front}: Duplicate ## normalized content`);
+      } else {
+        frontSeen.add(built.frontSide);
+      }
+      if (backSeen.has(built.backSide)) {
+        errors.push(`Line ${sectionLines[n].back}: Duplicate ### normalized content`);
+      } else {
+        backSeen.add(built.backSide);
+      }
     }
-    for (const [f, c] of frontCount) {
-      if (c > 1) errors.push(`Duplicate ## normalized content`);
-    }
-    // dups back
-    const backCount = new Map();
-    for (const b of backNorms) {
-      const c = backCount.get(b) || 0;
-      backCount.set(b, c + 1);
-    }
-    for (const [b, c] of backCount) {
-      if (c > 1) errors.push(`Duplicate ### normalized content`);
-    }
-    // cross
-    const frontSet = new Set(frontNorms);
-    const backSet = new Set(backNorms);
-    for (const f of frontSet) {
-      if (backSet.has(f)) {
-        errors.push(`Cross duplicate between ## and ###`);
+    const frontSet = new Set(cards.map(built => built.frontSide));
+    for (const built of cards) {
+      if (frontSet.has(built.backSide)) {
+        errors.push('Cross duplicate between ## and ###');
         break;
       }
     }
-    // order validation
-    if (blockPrefixLens.length >= 2) {
-      for (let j = 1; j < blockPrefixLens.length; j++) {
-        if (blockPrefixLens[j] === 3 && blockPrefixLens[j - 1] === 1) {
-          errors.push(`Block ${j + 1}: missing front side (##) after title`);
-        }
-        if (j >= 2 && blockPrefixLens[j] === 3 && blockPrefixLens[j - 1] === 3 && blockPrefixLens[j - 2] === 2) {
-          errors.push(`Block ${j + 1}: invalid new subsection start (### after prev)`);
-        }
-      }
-    }
+
     errors.push(...this.verifyTagGlossaryRules(input));
-    return errors;
+    return { cards, glossary, errors };
+  }
+
+  private static startCard(level: number, lineNo: number, rest: string): OpenCard {
+    const card = this.emptyCard(lineNo);
+    this.openSection(card, level, lineNo, rest);
+    return card;
+  }
+
+  private static emptyCard(startLine: number): OpenCard {
+    return {
+      startLine,
+      level: 0,
+      title: '',
+      front: '',
+      back: '',
+      tags: '',
+      primary: '',
+      secondary: '',
+      hasFront: false,
+      hasBack: false,
+      frontLine: 0,
+      backLine: 0,
+      reportedMissingFront: false,
+      reportedMissingBack: false,
+      section: null,
+      buffer: [],
+    };
+  }
+
+  private static openSection(card: OpenCard, level: number, lineNo: number, rest: string): void {
+    this.finishSection(card);
+    card.level = level;
+    card.section = (['title', 'front', 'back', 'tags', 'primary', 'secondary'] as const)[level - 1];
+    card.buffer = rest.length > 0 ? [rest] : [];
+    if (level === 2) {
+      card.hasFront = true;
+      card.frontLine = lineNo;
+    }
+    if (level === 3) {
+      card.hasBack = true;
+      card.backLine = lineNo;
+    }
+  }
+
+  private static finishSection(card: OpenCard): void {
+    if (!card.section) return;
+    const text = card.buffer.join('\n').trim();
+    if (card.section === 'title') card.title = text;
+    else if (card.section === 'front') card.front = text;
+    else if (card.section === 'back') card.back = text;
+    else if (card.section === 'tags') card.tags = text;
+    else if (card.section === 'primary') card.primary = text;
+    else card.secondary = text;
+    card.buffer = [];
+    card.section = null;
+  }
+
+  private static toFlashCard(card: OpenCard, cardNumber: number): FlashCard {
+    return {
+      cardNumber,
+      cardName: card.title,
+      frontSide: card.front,
+      backSide: card.back,
+      primaryInfo: card.primary,
+      secondaryInfo: card.secondary,
+      notableCards: [],
+      dateOfLastReview: '2000-12-31',
+      repetitionValue: 0,
+      repetitionHistory: [0, 0, 0, 0, 0],
+      tags: this.parseTags(card.tags),
+    };
   }
 
   /**
-   * Tag glossary rules for verifyNewDeckContent:
-   * from the first //// line onward, no '#' character is allowed;
-   * every unique lowercase-alphanumeric #### tag needs exactly one //// line.
+   * Tag glossary rules:
+   * every unique lowercase-alphanumeric #### tag needs exactly one //// line,
+   * that line is the tag alone, and the description is on the lines below.
+   * A blank line stays inside the tag section. Card markers after //// are
+   * reported by parseDeck.
    */
   private static verifyTagGlossaryRules(input: string): string[] {
     const lines = input.split(/\r?\n/);
     const errors: string[] = [];
-
-    const firstSlash = lines.findIndex(line => line.startsWith('////'));
-    if (firstSlash !== -1) {
-      for (let i = firstSlash; i < lines.length; i++) {
-        if (lines[i].includes('#')) {
-          errors.push(`Line ${i + 1}: # character on or after a //// line`);
-        }
-      }
-    }
 
     const tagLine = new Map<string, number>();
     const tagOrder: string[] = [];
@@ -144,8 +312,7 @@ export class FlashCardDeckCreate {
         continue;
       }
       if (!collectingTags) continue;
-      const endsSection = line.length === 0 || line.startsWith('////') || /^(#{1,6})/.test(line);
-      if (endsSection) {
+      if (line.startsWith('////') || /^(#+)/.test(line)) {
         collectingTags = false;
         continue;
       }
@@ -181,12 +348,12 @@ export class FlashCardDeckCreate {
     if (hasTagHeading) {
       for (let i = 0; i < lines.length; i++) {
         if (!lines[i].startsWith('////')) continue;
-        let hasContent = false;
+        const body: string[] = [];
         for (let j = i + 1; j < lines.length; j++) {
-          if (lines[j].length === 0) break;
-          if (lines[j].trim().length > 0) hasContent = true;
+          if (lines[j].startsWith('////')) break;
+          body.push(lines[j]);
         }
-        if (!hasContent) {
+        if (body.join('\n').trim().length === 0) {
           errors.push(`Line ${i + 1}: //// ref without following content`);
         }
       }
@@ -195,241 +362,32 @@ export class FlashCardDeckCreate {
     return errors;
   }
 
-  public static createNewDeck(
-    newDeckContent: string,
-    newDeckName?: string,
-    newDeckInfo?: string,
-  ): [FlashCardDeck | null, string[]] {
-    const normalizedDeckName = newDeckName?.trim();
-    const normalizedDeckInfo = newDeckInfo?.trim();
-
-    if (!normalizedDeckName) {
-      return [null, []];
-    }
-    const deckContentErrors: string[] = this.verifyNewDeckContent(newDeckContent);
-    if (deckContentErrors.length != 0) {
-      return [null, deckContentErrors];
-    }
-
-    const cards: FlashCard[] = [];
-    var allErrors: string[] = [];
-
-    const eachBlock = this.splitIntoBlocks(newDeckContent);
-    const allLines = newDeckContent.split(/\r?\n/);
-    // Compute the starting line number (1-based) of each block
-    const blockStartLines: number[] = [];
-    {
-      let lineIdx = 0;
-      for (const block of eachBlock) {
-        blockStartLines.push(lineIdx + 1);
-        lineIdx += block.split(/\r?\n/).length + 1; // +1 for the blank separator
-      }
-    }
-    const cardLineNumbers: number[] = [];
-    let cardNumber = 1;
-    for (let i = 0; i < eachBlock.length; i++) {
-      const block = eachBlock[i];
-      if (!block.trim() || block.trim().startsWith('////')) continue;
-      const cardAndErrors: [FlashCard, string[]] = this.createCard(block, cardNumber++);
-      cards.push(cardAndErrors[0]);
-      cardLineNumbers.push(blockStartLines[i]);
-      allErrors.push(...cardAndErrors[1]);
-    }
-
-    const duplicates: string[] = this.findDuplicateFlashcardContent(cards, cardLineNumbers);
-    allErrors.push(...duplicates);
-
-    const deckTags: Record<string, string> = {};
-    cards.forEach(card => {
-      card.tags.forEach(tag => {
-        deckTags[tag] = tag;
-      });
-    });
-
-    // Parse //// sections and override tag values with their descriptions
-    for (const block of eachBlock) {
-      const trimmed = block.trim();
-      if (trimmed.startsWith('////')) {
-        const lines = trimmed.split(/\r?\n/);
-        const tagName = lines[0].slice(4).trim();
-        const description = lines.slice(1).join('\n').trim();
-        if (tagName) {
-          deckTags[tagName] = description;
-        }
-      }
-    }
-
-    const deck: FlashCardDeck = {
-      deckName: normalizedDeckName,
-      deckInfo: normalizedDeckInfo || "",
-      settings: {},
-      tags: deckTags,
-      cards: cards
-    }
-
-    return [deck, allErrors];
-  }
-
-
-  private static createCard(input: string, carnumber: number): [FlashCard, string[]]  {
-
-    var cardNumber_local = carnumber;
-    var cardName_local = "";
-    var frontSide_local = "";
-    var backSide_local = "";
-    var primaryInfo_local = "";
-    var secondaryInfo_local = "";
-    var tags_local = "";
-
-    const resultFromParsing: Map<string, string> = this.parseHashString(input);
-
-    var errorString: string[] = [];
-    var unimportantErrors: string[] = [];
-
-    for (const key of resultFromParsing.keys()) {
-      const keyTrimmed = key.slice(0, -1);
-      const value = resultFromParsing.get(key);
-
-      cardName_local = this.assignIfFirst(keyTrimmed, "#", value, cardName_local, unimportantErrors);
-      frontSide_local = this.assignIfFirst(keyTrimmed, "##", value, frontSide_local, errorString);
-      backSide_local = this.assignIfFirst(keyTrimmed, "###", value, backSide_local, errorString);
-      tags_local = this.assignIfFirst(keyTrimmed, "####", value, tags_local, unimportantErrors);
-      primaryInfo_local = this.assignIfFirst(keyTrimmed, "#####", value, primaryInfo_local, unimportantErrors);
-      secondaryInfo_local = this.assignIfFirst(keyTrimmed, "######", value, secondaryInfo_local, unimportantErrors);
-    }
-
-    const card: FlashCard = {
-      cardNumber: cardNumber_local,
-      cardName: cardName_local,
-      frontSide: frontSide_local,
-      backSide: backSide_local,
-      primaryInfo: primaryInfo_local,
-      secondaryInfo: secondaryInfo_local,
-      notableCards: [],
-      dateOfLastReview: "2000-12-31",
-      repetitionValue: 0,
-      repetitionHistory: [0, 0, 0, 0, 0],
-      tags: this.parseTags(tags_local)
-    };
-    return [card, errorString];
-  }
-
-  private static parseHashString(input: string): Map<string, string> {
-    const result = new Map<string, string>();
-    let index = 1;
-
-    const lines = input.split('\n');
-    let currentHashCount = 0;
-    let currentContentLines: string[] = [];
-
-    const flushSection = () => {
-      if (currentHashCount > 0) {
-        const content = currentContentLines.join('\n').trim();
-        if (content.length > 0) {
-          const key = '#'.repeat(currentHashCount) + index;
-          result.set(key, content);
-          index++;
-        }
-        currentHashCount = 0;
-        currentContentLines = [];
-      }
-    };
-
-    for (const line of lines) {
-      // Check if line starts with 1-6 '#' (and is not more than 6)
-      const hashMatch = line.match(/^(#{1,6})(.*)/);
-      if (hashMatch) {
-        flushSection();
-        currentHashCount = hashMatch[1].length;
-        const rest = hashMatch[2].trim();
-        if (rest.length > 0) {
-          currentContentLines.push(rest);
-        }
-      } else if (line.startsWith('////')) {
-        // //// line signals end of card block
-        flushSection();
-      } else {
-        if (currentHashCount > 0) {
-          currentContentLines.push(line);
-        }
-      }
-    }
-
-    flushSection();
-
-    return result;
-  }
-
   private static parseTags(tagsStr: string): string[] {
     if (!tagsStr.trim()) return [];
     return tagsStr
       .trim()
       .split(/\s+/)
-      .map(t => t.trim())
-      .filter(t => t.length > 0)
+      .map(tag => tag.trim())
+      .filter(tag => tag.length > 0)
       .filter((item, index, self) => self.indexOf(item) === index);
   }
+}
 
-  /**
-   * Tries to assign a value to a local variable if it's still null.
-   * If the variable is already set, adds the value to errorString instead.
-   */
-  private static assignIfFirst(
-    keyTrimmed: string,
-    expectedPrefix: string,
-    value: string | undefined,
-    target: string,
-    errorString: string[]
-  ): string {
-    if (keyTrimmed === expectedPrefix && value) {
-      return value.trim();
-    }
-    return target;
-  }
-
-  /**
-   * Checks for duplicate (frontSide, backSide) combinations across all flashcards.
-   * Returns an array of warning/error messages for each duplicate found.
-   * If no duplicates → returns empty array.
-   */
-  private static findDuplicateFlashcardContent(cards: FlashCard[], cardLineNumbers?: number[]): string[] {
-    const messages: string[] = [];
-
-    // Map: "front|||back" → list of {cardNumber, lineNumber} for cards that have this exact pair
-    const contentToCards = new Map<string, { cardNumber: number; lineNumber: number }[]>();
-
-    for (let i = 0; i < cards.length; i++) {
-      const card = cards[i];
-      // Using a delimiter unlikely to appear in real content
-      const key = `${card.frontSide}|||${card.backSide}`;
-
-      if (!contentToCards.has(key)) {
-        contentToCards.set(key, []);
-      }
-
-      contentToCards.get(key)!.push({
-        cardNumber: card.cardNumber,
-        lineNumber: cardLineNumbers ? cardLineNumbers[i] : 0
-      });
-    }
-
-    // Now look for entries that appear more than once
-    for (const [key, entries] of contentToCards.entries()) {
-      if (entries.length > 1) {
-        const [front, back] = key.split('|||');
-        const sorted = entries.sort((a, b) => a.cardNumber - b.cardNumber);
-        const nums = sorted.map(e => e.cardNumber).join(", ");
-        const lines = sorted.map(e => e.lineNumber).join(", ");
-
-        messages.push(
-          `Duplicate content found in cards ${nums} (starting at lines ${lines}):\n` +
-          `  Front: "${front}"\n` +
-          `  Back:  "${back}"`
-        );
-      }
-    }
-
-    return messages;
-  }
-
+interface OpenCard {
+  startLine: number;
+  level: number;
+  title: string;
+  front: string;
+  back: string;
+  tags: string;
+  primary: string;
+  secondary: string;
+  hasFront: boolean;
+  hasBack: boolean;
+  frontLine: number;
+  backLine: number;
+  reportedMissingFront: boolean;
+  reportedMissingBack: boolean;
+  section: 'title' | 'front' | 'back' | 'tags' | 'primary' | 'secondary' | null;
+  buffer: string[];
 }

@@ -19,26 +19,35 @@ Chapter 1 - The machine learning landscape`;
     expect(result).toHaveLength(0);
   });
 
-
-  it('accepts valid subsection with increasing hashes ## then ###', () => {
+  it('keeps a blank line inside one card', () => {
     const input = `## Front
 
 ### Back`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
+    expect(result).toEqual([]);
+    const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(errors).toEqual([]);
+    expect(deck!.cards).toHaveLength(1);
+    expect(deck!.cards[0].frontSide).toBe('Front');
+    expect(deck!.cards[0].backSide).toBe('Back');
   });
 
-  it('accepts title (#) before front (##)', () => {
+  it('accepts title (#) before front (##) with blank lines inside the card', () => {
     const input = `# Card Title
 
 ## Front
 
 ### Back`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
+    expect(result).toEqual([]);
+    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(deck!.cards).toHaveLength(1);
+    expect(deck!.cards[0].cardName).toBe('Card Title');
+    expect(deck!.cards[0].frontSide).toBe('Front');
+    expect(deck!.cards[0].backSide).toBe('Back');
   });
 
-  it('accepts multiple subsections', () => {
+  it('starts a new card at # or ##, and blank lines stay in the section', () => {
     const input = `# Sub1
 
 ## Front1
@@ -51,44 +60,54 @@ Chapter 1 - The machine learning landscape`;
 
 ### Back2`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
+    expect(result).toEqual([]);
+    const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(errors).toEqual([]);
+    expect(deck!.cards.map(card => [card.cardName, card.frontSide, card.backSide])).toEqual([
+      ['Sub1', 'Front1', 'Back1'],
+      ['Sub2', 'Front2', 'Back2'],
+    ]);
   });
 
-  it('ignores blanks and stops at ////', () => {
-    const input = `## Front
-
-### Back
-
-
-//// end`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
-  });
-
-  it('rejects subsection missing ##', () => {
+  it('rejects a title whose card has a back and no front', () => {
     const input = `# Title
 
 ### Back`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(1);
+    expect(result).toEqual(['Line 3: missing front side (##)']);
   });
 
-  it('rejects invalid new subsection start (e.g., ### after prev)', () => {
+  it('rejects an optional section that appears before the back', () => {
+    const input = `## question
+##### primary
+### answer`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual(['Line 2: back side (###) must come before this section']);
+  });
+
+  it('rejects a second ### because that back has no front', () => {
+    const input = `## a question
+### a backside
+### another backside`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual(['Line 3: back side (###) without a corresponding front side (##)']);
+  });
+
+  it('rejects a line that starts with 7 or more hashes', () => {
     const input = `## Front1
-
 ### Back1
-
-### Front2  // len3 <=3, not 1 or 2`;
+####### Too many`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(1);
+    expect(result).toEqual(['Line 3: hash len not 1-6']);
   });
 
-  it('rejects hash len not 1-6', () => {
-    const input = `
-    ## Front1
-    ### Back1
-    ####### Too many`;
+  it('treats hashes after a leading space as section text', () => {
+    const input = `## Front
+### Back
+ ####### not a marker`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(1);
+    expect(result).toEqual([]);
+    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(deck!.cards[0].backSide).toBe('Back\n ####### not a marker');
   });
 });

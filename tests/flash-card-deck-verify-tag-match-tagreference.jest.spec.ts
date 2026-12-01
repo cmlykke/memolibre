@@ -3,7 +3,9 @@ import { FlashCardDeckCreate } from '../src/app/angular/core/services/flash-card
 describe('FlashCardDeckCreate.verifyNewDeckContent — tag match tagreference', () => {
   describe('tag names are lowercase', () => {
     it('accepts a lowercase tag', () => {
-      const input = `#### math
+      const input = `## question
+### answer
+#### math
 
 //// math
 about math`;
@@ -12,22 +14,28 @@ about math`;
     });
 
     it('rejects an uppercase tag on the #### line and reports that line', () => {
-      const input = `#### Tag`;
+      const input = `## question
+### answer
+#### Tag`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 1: tag "Tag" must contain only lowercase alphanumeric characters']);
+      expect(result).toEqual(['Line 3: tag "Tag" must contain only lowercase alphanumeric characters']);
     });
 
     it('rejects an uppercase tag on the line after #### and reports that line', () => {
-      const input = `####
+      const input = `## question
+### answer
+####
 BAD`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 2: tag "BAD" must contain only lowercase alphanumeric characters']);
+      expect(result).toEqual(['Line 4: tag "BAD" must contain only lowercase alphanumeric characters']);
     });
   });
 
   describe('tag names are alphanumeric', () => {
     it('accepts a tag of lowercase letters and digits', () => {
-      const input = `#### a1
+      const input = `## question
+### answer
+#### a1
 
 //// a1
 about a1`;
@@ -36,22 +44,28 @@ about a1`;
     });
 
     it('rejects a non-alphanumeric tag on the #### line and reports that line', () => {
-      const input = `#### tag-2`;
+      const input = `## question
+### answer
+#### tag-2`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 1: tag "tag-2" must contain only lowercase alphanumeric characters']);
+      expect(result).toEqual(['Line 3: tag "tag-2" must contain only lowercase alphanumeric characters']);
     });
 
     it('rejects a non-alphanumeric tag on the line after #### and reports that line', () => {
-      const input = `####
+      const input = `## question
+### answer
+####
 tag_2`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 2: tag "tag_2" must contain only lowercase alphanumeric characters']);
+      expect(result).toEqual(['Line 4: tag "tag_2" must contain only lowercase alphanumeric characters']);
     });
   });
 
-  describe('no # character on or after a //// line', () => {
+  describe('after the first ////, a line must not start a card section', () => {
     it('accepts a glossary whose lines contain no # character', () => {
-      const input = `#### tag1 tag2 tag3
+      const input = `## question
+### answer
+#### tag1 tag2 tag3
 
 //// tag2
 here is info about tag 2
@@ -77,57 +91,53 @@ the language`;
       expect(result).toEqual([]);
     });
 
-    it('rejects a # character on the //// line and reports that line', () => {
-      const input = `//// tag#1
-info about the note`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 1: # character on or after a //// line']);
-    });
-
-    it('rejects a # character inside a glossary line and reports that line', () => {
-      const input = `#### tag1
+    it('accepts a # character that does not start a line in the glossary', () => {
+      const input = `## question
+### answer
+#### tag1
 
 //// tag1
-see section #2`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 4: # character on or after a //// line']);
-    });
-
-    it('rejects a # character on a later line after the glossary block', () => {
-      const input = `#### tag1
-
-//// tag1
-clean description
+see section #2
 
 a later C# mention`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 6: # character on or after a //// line']);
+      expect(result).toEqual([]);
     });
 
     it('rejects a line that starts with # after a //// line and reports that line', () => {
-      const input = `//// start
+      const input = `## question
+### answer
+
+//// start
+info
 
 # Forbidden hash after slashes`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 3: # character on or after a //// line']);
+      expect(result).toEqual(['Line 7: card section after the glossary']);
     });
 
-    it('reports every later line that contains a # character', () => {
-      const input = `//// start
-row with # one
+    it('rejects a later card marker after the glossary', () => {
+      const input = `## question
+### answer
 
-row with # two`;
+//// note
+description
+
+## Later
+### Side`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
       expect(result).toEqual([
-        'Line 2: # character on or after a //// line',
-        'Line 4: # character on or after a //// line'
+        'Line 7: card section after the glossary',
+        'Line 8: card section after the glossary',
       ]);
     });
   });
 
   describe('a //// line is exactly one tag, with information on the lines below', () => {
     it('accepts one tag on the //// line and information on the lines below', () => {
-      const input = `#### chem
+      const input = `## question
+### answer
+#### chem
 
 //// chem
 chem info`;
@@ -151,7 +161,9 @@ more info below`;
 
   describe('each unique #### tag has exactly one //// line', () => {
     it('accepts one //// line for each unique tag, in any order', () => {
-      const input = `#### tag1 tag2 tag3
+      const input = `## question
+### answer
+#### tag1 tag2 tag3
 
 //// tag2
 here is info about tag 2
@@ -167,7 +179,9 @@ info about tag3`;
     });
 
     it('accepts a space-separated tag list on the line after ####', () => {
-      const input = `####
+      const input = `## question
+### answer
+####
 alpha beta
 
 //// beta
@@ -179,9 +193,13 @@ about alpha`;
       expect(result).toEqual([]);
     });
 
-    it('accepts one shared //// line when several #### lines use the same tag', () => {
-      const input = `#### math physics
+    it('accepts one shared //// line when several cards use the same tag', () => {
+      const input = `## question one
+### answer one
+#### math physics
 
+## question two
+### answer two
 #### physics chem
 
 //// math
@@ -206,40 +224,50 @@ about chem`;
     });
 
     it('rejects a unique tag that has no //// line and reports the tag line', () => {
-      const input = `#### tag1 tag2
+      const input = `## question
+### answer
+#### tag1 tag2
 
 //// tag1
 info about tag1`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 1: tag "tag2" must have exactly one //// line']);
+      expect(result).toEqual(['Line 3: tag "tag2" must have exactly one //// line']);
     });
 
     it('reports the later #### line when the missing tag is introduced there', () => {
-      const input = `#### alpha
+      const input = `## question one
+### answer one
+#### alpha
 
+## question two
+### answer two
 #### beta
 
 //// alpha
 about alpha`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 3: tag "beta" must have exactly one //// line']);
+      expect(result).toEqual(['Line 7: tag "beta" must have exactly one //// line']);
     });
 
     it('does not treat a //// line with two tokens as the line for either tag', () => {
-      const input = `#### tag1 tag2
+      const input = `## question
+### answer
+#### tag1 tag2
 
 //// tag1 tag2
 info about both`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
       expect(result).toEqual([
-        'Line 3: //// line must be followed by exactly one word, the tag',
-        'Line 1: tag "tag1" must have exactly one //// line',
-        'Line 1: tag "tag2" must have exactly one //// line'
+        'Line 5: //// line must be followed by exactly one word, the tag',
+        'Line 3: tag "tag1" must have exactly one //// line',
+        'Line 3: tag "tag2" must have exactly one //// line'
       ]);
     });
 
     it('rejects a second //// line for the same tag and reports that line', () => {
-      const input = `#### tag1
+      const input = `## question
+### answer
+#### tag1
 
 //// tag1
 first description
@@ -247,12 +275,14 @@ first description
 //// tag1
 second description`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 6: duplicate //// line for tag "tag1"']);
+      expect(result).toEqual(['Line 8: duplicate //// line for tag "tag1"']);
     });
   });
 
   it('accepts matching #### tags and //// references with content', () => {
-    const input = `#### science math
+    const input = `## question
+### answer
+#### science math
 
 //// science
 Content after science
@@ -264,7 +294,9 @@ Content after math`;
   });
 
   it('accepts tags with content after //// refs', () => {
-    const input = `#### tag1
+    const input = `## question
+### answer
+#### tag1
 
 //// tag1
 Non-empty content here.`;
@@ -279,10 +311,12 @@ Non-empty content here.`;
   });
 
   it('rejects //// ref without following content', () => {
-    const input = `#### tag
+    const input = `## question
+### answer
+#### tag
 
 //// tag`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 3: //// ref without following content']);
+    expect(result).toEqual(['Line 5: //// ref without following content']);
   });
 });

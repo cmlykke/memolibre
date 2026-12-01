@@ -37,31 +37,50 @@ export enum TooltipKey {
     "Paste your deck content here using these rules:\n" +
     "\n" +
     "Card boundaries:\n" +
-    "• A new card starts when you use '#' (card title) or '##' (front side).\n" +
-    "• Every card MUST have a non-empty front side (##) and back side (###).\n" +
+    "• A new card starts at a line beginning with '#' (title) or '##' (front).\n" +
+    "• A '##' line directly after a title is that card's front, not another card.\n" +
+    "• A later line beginning with '#' or '##' starts the next card.\n" +
+    "• Blank lines belong to the current section. Leading and trailing whitespace is removed from each section.\n" +
     "\n" +
-    "Markers:\n" +
-    "• #  Card title (optional). Example: '# My Card Title'\n" +
-    "• ## Front side (required). Everything after '##' is part of the front.\n" +
-    "• ### Back side (required).\n" +
-    "• #### Tags (optional, space-separated). Example: '#### tag1 tag2'\n" +
+    "Markers (1–6 '#' at the very start of a line. The text may follow on that line, with or without a space, or on the lines below):\n" +
+    "• # Title (optional).\n" +
+    "• ## Front (required).\n" +
+    "• ### Back (required), after the front.\n" +
+    "• #### Tags (optional, space-separated).\n" +
     "• ##### Primary info (optional).\n" +
-    "• ###### Secondary info (optional).\n" +
+    "• ###### Secondary info (optional). This is the longest marker.\n" +
+    "• A line starting with 7 or more '#' is not allowed.\n" +
+    "• A space or other character before '#' makes those '#' ordinary text.\n" +
     "\n" +
-    "Constraints:\n" +
-    "• Within one card, each marker level (##, ###, ####, #####, ######) may appear only once.\n" +
-    "• All front sides in the whole text must be unique.\n" +
+    "Order:\n" +
+    "• Every card needs a non-empty ## and a non-empty ###, in that order.\n" +
+    "• Optional markers come after the back, in increasing order, each level once.\n" +
+    "• A second ### is a back without its own front, and is not allowed.\n" +
+    "• All front sides in the file must be unique.\n" +
+    "\n" +
+    "Glossary:\n" +
+    "• A line beginning with '////' starts the tag glossary and ends the cards.\n" +
+    "• No card marker may appear after that line. A '#' that does not start a line is ordinary text.\n" +
+    "• The word after '////' is one tag. The description is the lines below it.\n" +
+    "• '####' may be followed directly by '////'.\n" +
     "\n" +
     "Example:\n" +
     "# Remember Geography\n" +
     "## Capital of Australia\n" +
     "### Canberra\n" +
+    "\n" +
+    "It became the capital in 1908.\n" +
     "#### geography countries\n" +
     "##### 14 December 1908: Chosen as capital\n" +
-    "###### Location: DMS 35°17′35″ S, 149°07′37″ E\n" +
+    "###### Location: DMS 35°17′35″ S, 149°07′37″ E\n" +
     "\n" +
     "## Another front\n" +
-    "### Another back",
+    "### Another back\n" +
+    "\n" +
+    "//// geography\n" +
+    "About the geography tag.\n" +
+    "//// countries\n" +
+    "About the countries tag.",
 
   LOADDATA_TITLE =
     "In this page, you can import flashcard decks from your device " +

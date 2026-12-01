@@ -6,8 +6,8 @@ import { FlashCardDeckCreate } from '../src/app/angular/core/services/flash-card
 // ---------------------------------------------------------------------------
 
 /** Minimal valid two-card deck content.
- * Each block is separated by a blank line (\n\n) so the parser treats them as separate blocks.
- * Within a block, single \n is used for multi-line content.
+ * A line that starts with ## begins the next card.
+ * A blank line stays inside the current section.
  */
 const minimalDeck = '## Front one\n### Back one\n\n## Front two\n### Back two';
 
@@ -92,44 +92,31 @@ chem info`;
       });
     });
 
-    it('detects duplicate card content when verify mocked', () => {
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+    it('does not create a deck when a front and a back are repeated', () => {
       const dupContent = `## Dup Front
 ### Dup Back
 
 ## Dup Front
 ### Dup Back`;
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-      expect(errors.length).toBe(1);
-      expect(errors[0]).toContain('Duplicate content found in cards 1, 2');
-      expect(errors[0]).toContain('starting at lines');
-      expect(errors[0]).toContain('Front: "Dup Front"');
-      expect(errors[0]).toContain('Back:  "Dup Back"');
-      mockVerify.mockRestore();
+      expect(deck).toBeNull();
+      expect(errors).toEqual([
+        'Line 4: Duplicate ## normalized content',
+        'Line 5: Duplicate ### normalized content',
+      ]);
     });
 
-    it('duplicate error message includes correct line numbers for two-card deck', () => {
-      // Card 1 starts at line 1; card 2 starts at line 4 (2 content lines + 1 blank separator)
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const dupContent = '## Dup Front\n### Dup Back\n\n## Dup Front\n### Dup Back';
-      const [, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-      mockVerify.mockRestore();
-      expect(errors.length).toBe(1);
-      expect(errors[0]).toContain('starting at lines 1, 4');
-    });
-
-    it('duplicate error message includes correct line numbers for three-card deck', () => {
-      // Card 1: line 1, Card 2: line 4, Card 3: line 7 (each block is 2 lines + 1 blank)
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
+    it('duplicate error message names the later front line in a three-card deck', () => {
       const dupContent =
         '## Dup Front\n### Dup Back\n\n' +
         '## Other Front\n### Other Back\n\n' +
         '## Dup Front\n### Dup Back';
-      const [, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-      mockVerify.mockRestore();
-      expect(errors.length).toBe(1);
-      expect(errors[0]).toContain('cards 1, 3');
-      expect(errors[0]).toContain('starting at lines 1, 7');
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual([
+        'Line 7: Duplicate ## normalized content',
+        'Line 8: Duplicate ### normalized content',
+      ]);
     });
 
     it('handles empty content', () => {
@@ -150,24 +137,20 @@ chem info`;
     const deckWithSlashSections = `## Front1\n### Back1\n#### geron1\n\n## Front2\n### Back2\n#### geron2\n\n//// geron1\nChapter 1 description\n\n//// geron2\nChapter 2 line one\nChapter 2 line two`;
 
     it('overrides tag value with //// section description', () => {
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(deckWithSlashSections, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(deckWithSlashSections, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.tags['geron1']).toBe('Chapter 1 description');
     });
 
     it('joins multi-line //// description into single value', () => {
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
       const [deck] = FlashCardDeckCreate.createNewDeck(deckWithSlashSections, 'name');
-      mockVerify.mockRestore();
       expect(deck!.tags['geron2']).toBe('Chapter 2 line one\nChapter 2 line two');
     });
 
     it('parses all //// sections from singleNoteFile-style content', () => {
       const content = `## Front1\n### Back1\n#### alpha beta\n\n//// alpha\nAlpha description\n\n//// beta\nBeta line one\nBeta line two`;
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.tags['alpha']).toBe('Alpha description');
       expect(deck!.tags['beta']).toBe('Beta line one\nBeta line two');
     });
@@ -223,9 +206,7 @@ chem info`;
         '//// geron1\n' +
         'Géron, Aurélien. Hands-On Machine Learning with Scikit-Learn and PyTorch.\n' +
         'Chapter 1 - The machine learning landscape';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'ML Deck');
-      mockVerify.mockRestore();
       expect(errors).toEqual([]);
       expect(deck!.cards.length).toBe(2);
       expect(deck!.cards[0].cardNumber).toBe(1);
@@ -234,9 +215,8 @@ chem info`;
 
     it('//// section without matching card tag still appears in deck.tags', () => {
       const content = `## Front1\n### Back1\n\n//// orphan\nOrphan description`;
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.tags['orphan']).toBe('Orphan description');
     });
 
@@ -244,9 +224,8 @@ chem info`;
 
     it('parses card where ## and ### content are on the next line', () => {
       const content = '##\nsome front text\n###\nsome back text';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.cards.length).toBe(1);
       expect(deck!.cards[0].frontSide).toBe('some front text');
       expect(deck!.cards[0].backSide).toBe('some back text');
@@ -254,27 +233,24 @@ chem info`;
 
     it('parses card where content spans multiple lines after ##', () => {
       const content = '##\nline one\nline two\n###\nback text';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.cards[0].frontSide).toBe('line one\nline two');
       expect(deck!.cards[0].backSide).toBe('back text');
     });
 
     it('parses card where back content spans multiple lines after ###', () => {
       const content = '##\nfront text\n###\nback line one\nback line two';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.cards[0].frontSide).toBe('front text');
       expect(deck!.cards[0].backSide).toBe('back line one\nback line two');
     });
 
     it('parses mixed format: inline content on ## line and next-line content on ###', () => {
       const content = '## inline front\n###\nnext-line back';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.cards[0].frontSide).toBe('inline front');
       expect(deck!.cards[0].backSide).toBe('next-line back');
     });
@@ -293,9 +269,8 @@ chem info`;
         '\n' +
         '//// tag2\n' +
         'tag2 info';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       const card = deck!.cards[0];
       expect(card.cardName).toBe('card name');
       expect(card.frontSide).toBe('front text');
@@ -307,9 +282,8 @@ chem info`;
 
     it('parses two cards both using next-line format', () => {
       const content = '##\nFront one\n###\nBack one\n\n##\nFront two\n###\nBack two';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.cards.length).toBe(2);
       expect(deck!.cards[0].frontSide).toBe('Front one');
       expect(deck!.cards[0].backSide).toBe('Back one');
@@ -320,13 +294,63 @@ chem info`;
     it('next-line format with //// tag section', () => {
       const content =
         '##\nFront1\n###\nBack1\n####\ngeron1\n\n//// geron1\nChapter description';
-      const mockVerify = jest.spyOn(FlashCardDeckCreate, 'verifyNewDeckContent').mockReturnValue([]);
-      const [deck] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      mockVerify.mockRestore();
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
       expect(deck!.cards[0].frontSide).toBe('Front1');
       expect(deck!.cards[0].backSide).toBe('Back1');
       expect(deck!.cards[0].tags).toEqual(['geron1']);
       expect(deck!.tags['geron1']).toBe('Chapter description');
+    });
+
+    it('accepts a marker with no space before its text', () => {
+      const content = '##nospace front\n###nospace back';
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards[0].frontSide).toBe('nospace front');
+      expect(deck!.cards[0].backSide).toBe('nospace back');
+    });
+
+    it('keeps blank lines inside the back and reads a glossary directly under ####', () => {
+      const content = [
+        '## card front',
+        '',
+        '### this is the back of a card.',
+        '',
+        'it can have newline',
+        '',
+        'and it can even have ######## as long as no lines start with them.',
+        '',
+        '',
+        'this is the end',
+        '',
+        '',
+        '#### sometag',
+        '//// sometag',
+        'this is information about some tag',
+      ].join('\n');
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards).toHaveLength(1);
+      expect(deck!.cards[0].frontSide).toBe('card front');
+      expect(deck!.cards[0].backSide).toBe(
+        'this is the back of a card.\n' +
+        '\n' +
+        'it can have newline\n' +
+        '\n' +
+        'and it can even have ######## as long as no lines start with them.\n' +
+        '\n' +
+        '\n' +
+        'this is the end'
+      );
+      expect(deck!.cards[0].tags).toEqual(['sometag']);
+      expect(deck!.tags.sometag).toBe('this is information about some tag');
+    });
+
+    it('does not create a deck when a card has two backs', () => {
+      const content = '## a question\n### a backside\n### another backside';
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(['Line 3: back side (###) without a corresponding front side (##)']);
     });
   });
 });
