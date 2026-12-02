@@ -52,11 +52,18 @@ describe('GlobalStateService.createNewDeckState', () => {
   });
 
   it('shows the no-card message and does not store a deck', () => {
-    const result = service.createNewDeckState('hello there', 'My Deck', '');
+    const result = service.createNewDeckState('//// math\nabout math', 'My Deck', '');
     expect(result.ok).toBe(false);
     expect((result as any).error).toBe(
       'The deck must contain at least one card. Each card needs a ## front and a ### back.',
     );
+    expect(service.getState().practiceSession.deck).toBeNull();
+  });
+
+  it('shows text before the first section and does not store a deck', () => {
+    const result = service.createNewDeckState('hello there', 'My Deck', '');
+    expect(result.ok).toBe(false);
+    expect((result as any).error).toBe('Line 1: text before the first section');
     expect(service.getState().practiceSession.deck).toBeNull();
   });
 

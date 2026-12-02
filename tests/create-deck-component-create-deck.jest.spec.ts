@@ -70,6 +70,7 @@ describe('CreateDeckComponent.createDeck', () => {
     component.createDeck();
 
     expect(component.resultMessage).toBe(
+      'Line 1: text before the first section\n' +
       'Line 2: back side (###) without a corresponding front side (##)',
     );
     expect(service.getState().practiceSession.deck).toBeNull();

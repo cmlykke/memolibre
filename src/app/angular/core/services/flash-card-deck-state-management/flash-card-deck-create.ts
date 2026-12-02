@@ -128,6 +128,9 @@ export class FlashCardDeckCreate {
       const marker = line.match(/^(#{1,6})(.*)$/);
       if (!marker) {
         if (card && card.section && !skipSection) card.buffer.push(line);
+        else if (!card && line.trim() !== '') {
+          errors.push(`Line ${lineNo}: text before the first section`);
+        }
         continue;
       }
 

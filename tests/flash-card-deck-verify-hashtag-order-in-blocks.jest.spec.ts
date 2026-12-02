@@ -19,6 +19,28 @@ Chapter 1 - The machine learning landscape`;
     expect(result).toHaveLength(0);
   });
 
+  describe('text before the first section', () => {
+    const input = `Remember to review
+and this too
+
+## front
+### back`;
+    const messages = [
+      'Line 1: text before the first section',
+      'Line 2: text before the first section',
+    ];
+
+    it('reports each non-blank line', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
   it('keeps a blank line inside one card', () => {
     const input = `## Front
 

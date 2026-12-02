@@ -44,7 +44,10 @@ Content1`;
   describe('a back side that has no front side', () => {
     const input = `### Unique Back1
 Back content1`;
-    const messages = ['Line 1: back side (###) without a corresponding front side (##)'];
+    const messages = [
+      'Line 1: back side (###) without a corresponding front side (##)',
+      'Line 2: text before the first section',
+    ];
 
     it('rejects a back side that has no front side', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);

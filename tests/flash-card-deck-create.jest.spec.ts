@@ -150,9 +150,9 @@ chem info`;
 
     describe('plain text with no cards', () => {
       const input = 'hello there';
-      const messages = ['The deck must contain at least one card. Each card needs a ## front and a ### back.'];
+      const messages = ['Line 1: text before the first section'];
 
-      it('reports that the deck has no cards', () => {
+      it('reports the line before the first section', () => {
         expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
       });
 
