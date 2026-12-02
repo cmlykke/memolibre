@@ -23,7 +23,20 @@ export class FlashCardDeckTxt {
     if (!parsed) {
       return [null, errors];
     }
+    const differences = this.roundTripDifferences(deck, parsed);
+    if (differences.length > 0) {
+      return [null, differences];
+    }
+    return [text, []];
+  }
 
+  /**
+   * Backstop after Create Deck accepts the text.
+   * Compares card order, card numbers, notable cards, card text, the tags
+   * on each card, and the glossary. A difference names the card position
+   * and the field, or the tag key.
+   */
+  private static roundTripDifferences(deck: FlashCardDeck, parsed: FlashCardDeck): string[] {
     const differences: string[] = [];
     if (deck.cards.length !== parsed.cards.length) {
       differences.push('The card list does not read back.');
@@ -33,30 +46,14 @@ export class FlashCardDeckTxt {
       const card = deck.cards[i];
       const back = parsed.cards[i];
       const position = i + 1;
-      if (card.cardNumber !== back.cardNumber) {
-        differences.push(`Card at position ${position} cardNumber does not read back.`);
-      }
-      if (!this.sameSequence(card.notableCards, back.notableCards)) {
-        differences.push(`Card at position ${position} notableCards does not read back.`);
-      }
-      if (card.cardName !== back.cardName) {
-        differences.push(`Card at position ${position} cardName does not read back.`);
-      }
-      if (card.frontSide !== back.frontSide) {
-        differences.push(`Card at position ${position} frontSide does not read back.`);
-      }
-      if (card.backSide !== back.backSide) {
-        differences.push(`Card at position ${position} backSide does not read back.`);
-      }
-      if (card.primaryInfo !== back.primaryInfo) {
-        differences.push(`Card at position ${position} primaryInfo does not read back.`);
-      }
-      if (card.secondaryInfo !== back.secondaryInfo) {
-        differences.push(`Card at position ${position} secondaryInfo does not read back.`);
-      }
-      if (!this.sameSequence(card.tags, back.tags)) {
-        differences.push(`Card at position ${position} tags do not read back.`);
-      }
+      this.differ(differences, position, 'cardNumber', card.cardNumber, back.cardNumber);
+      this.differ(differences, position, 'notableCards', card.notableCards, back.notableCards);
+      this.differ(differences, position, 'cardName', card.cardName, back.cardName);
+      this.differ(differences, position, 'frontSide', card.frontSide, back.frontSide);
+      this.differ(differences, position, 'backSide', card.backSide, back.backSide);
+      this.differ(differences, position, 'primaryInfo', card.primaryInfo, back.primaryInfo);
+      this.differ(differences, position, 'secondaryInfo', card.secondaryInfo, back.secondaryInfo);
+      this.differ(differences, position, 'tags', card.tags, back.tags);
     }
     for (const key of Object.keys(deck.tags)) {
       if (!Object.prototype.hasOwnProperty.call(parsed.tags, key)) {
@@ -70,10 +67,22 @@ export class FlashCardDeckTxt {
         differences.push(`Tag "${key}" was not in the deck.`);
       }
     }
-    if (differences.length > 0) {
-      return [null, differences];
+    return differences;
+  }
+
+  private static differ(
+    differences: string[],
+    position: number,
+    field: string,
+    left: unknown,
+    right: unknown,
+  ): void {
+    const same = Array.isArray(left) && Array.isArray(right)
+      ? this.sameSequence(left, right)
+      : left === right;
+    if (!same) {
+      differences.push(`Card at position ${position} ${field} does not read back.`);
     }
-    return [text, []];
   }
 
   /**
