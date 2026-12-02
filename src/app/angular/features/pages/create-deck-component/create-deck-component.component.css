@@ -7,6 +7,15 @@
   margin-bottom: 20px;
 }
 
+.hidden-input {
+  display: none;
+}
+
+.merge-file-list {
+  margin: 10px 0 0;
+  padding-left: 1.2em;
+}
+
 
 /* Updated styling to match circulation page */
 .input-wrapper {

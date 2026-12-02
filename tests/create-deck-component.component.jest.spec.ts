@@ -76,3 +76,73 @@ describe('CreateDeckComponent.createDeck', () => {
     expect(service.getState().practiceSession.deck).toBeNull();
   });
 });
+
+function deckText(deckName: string): string {
+  return JSON.stringify({
+    deckName,
+    deckInfo: '',
+    settings: {},
+    tags: {},
+    cards: [],
+  });
+}
+
+describe('CreateDeckComponent.receiveMergeFileTexts', () => {
+  let service: GlobalStateService;
+  let component: CreateDeckComponent;
+
+  beforeEach(() => {
+    service = new GlobalStateService();
+    component = new CreateDeckComponent(service);
+  });
+
+  it('shows two selected files in the given order', () => {
+    component.receiveMergeFileTexts([
+      { fileName: 'animals.json', text: deckText('Animals') },
+      { fileName: 'plants.json', text: deckText('Plants') },
+    ]);
+
+    expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
+    expect(component.selectedMergeFiles.map(source => source.deck.deckName)).toEqual(['Animals', 'Plants']);
+    expect(component.mergeFilesReady).toBe(true);
+  });
+
+  it('replaces the previous selection', () => {
+    component.receiveMergeFileTexts([
+      { fileName: 'one.json', text: deckText('One') },
+    ]);
+
+    component.receiveMergeFileTexts([
+      { fileName: 'two.json', text: deckText('Two') },
+      { fileName: 'three.json', text: deckText('Three') },
+    ]);
+
+    expect(component.selectedMergeFileNames).toEqual(['two.json', 'three.json']);
+    expect(component.selectedMergeFiles.map(source => source.fileName)).toEqual(['two.json', 'three.json']);
+  });
+
+  it('reports one broken JSON file and does not change the current deck', () => {
+    service.createNewDeckState('## Front one\n### Back one', 'My Deck', '');
+
+    component.receiveMergeFileTexts([
+      { fileName: 'broken.json', text: '{' },
+    ]);
+
+    expect(component.resultMessage).toBe('broken.json: Error: Could not parse the file as JSON.');
+    expect(component.mergeFilesReady).toBe(false);
+    expect(service.getFlashCardDeck()?.deckName).toBe('My Deck');
+    expect(service.getFlashCardDeck()?.cards.map(card => card.frontSide)).toEqual(['Front one']);
+  });
+
+  it('does not change the current deck when the selection is valid', () => {
+    service.createNewDeckState('## Front one\n### Back one', 'My Deck', '');
+
+    component.receiveMergeFileTexts([
+      { fileName: 'animals.json', text: deckText('Animals') },
+    ]);
+
+    expect(component.resultMessage).toBe('');
+    expect(service.getFlashCardDeck()?.deckName).toBe('My Deck');
+    expect(service.getFlashCardDeck()?.cards.map(card => card.frontSide)).toEqual(['Front one']);
+  });
+});

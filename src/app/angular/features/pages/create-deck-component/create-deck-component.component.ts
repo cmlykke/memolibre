@@ -4,6 +4,8 @@ import { GlobalStateService, PracticeSessionState } from '../../../shared/servic
 import { CommonModule } from '@angular/common';
 import { TooltipDirective } from '../../../shared/directives/tooltip.directive';
 import {TooltipKey} from '../../../shared/services/tooltip.service';
+import { FlashCardDeckJson } from '../../../core/services/flash-card-deck-state-management/flash-card-deck-json';
+import { DeckMergeSource } from '../../../core/services/flash-card-deck-state-management/flash-card-deck-merge';
 
 @Component({
   selector: 'app-create-deck-component',
@@ -21,6 +23,10 @@ export class CreateDeckComponent {
   showTooltips: boolean = true; // Default to true
 
   lineNumbers: number[] = [1];
+  selectedMergeFileNames: string[] = [];
+  selectedMergeFiles: DeckMergeSource[] = [];
+  mergeFilesReady = false;
+  private mergeReadGeneration = 0;
 
   @ViewChild('deckTextarea') deckTextarea?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('lineGutter') lineGutter?: ElementRef<HTMLDivElement>;
@@ -79,6 +85,78 @@ export class CreateDeckComponent {
       this.newInfoName ?? '',
     );
     this.resultMessage = result.ok ? result.value : result.error;
+  }
+
+  onMergeFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = input.files ? Array.from(input.files) : [];
+    input.value = '';
+    this.readMergeFiles(files);
+  }
+
+  /**
+   * Replaces the chosen file list. Does not merge and does not store a deck.
+   * The list is mergeable only when every text is a deck.
+   */
+  receiveMergeFileTexts(files: { fileName: string; text: string }[]): void {
+    const names: string[] = [];
+    const parsed: DeckMergeSource[] = [];
+    const errors: string[] = [];
+    for (const file of files) {
+      names.push(file.fileName);
+      const [deck, error] = FlashCardDeckJson.read(file.text);
+      if (!deck) {
+        errors.push(`${file.fileName}: ${error ?? FlashCardDeckJson.shapeError}`);
+        continue;
+      }
+      parsed.push({ fileName: file.fileName, deck });
+    }
+    this.selectedMergeFileNames = names;
+    if (errors.length !== 0) {
+      this.selectedMergeFiles = [];
+      this.mergeFilesReady = false;
+      this.resultMessage = errors.join('\n');
+      return;
+    }
+    this.selectedMergeFiles = parsed;
+    this.mergeFilesReady = files.length > 0;
+    this.resultMessage = '';
+  }
+
+  private readMergeFiles(files: File[]): void {
+    const generation = ++this.mergeReadGeneration;
+    this.mergeFilesReady = false;
+    this.selectedMergeFiles = [];
+    this.selectedMergeFileNames = files.map(file => file.name);
+    if (files.length === 0) {
+      return;
+    }
+
+    const texts: ({ fileName: string; text: string } | undefined)[] = new Array(files.length);
+    let pending = files.length;
+    files.forEach((file, index) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (generation !== this.mergeReadGeneration) {
+          return;
+        }
+        texts[index] = { fileName: file.name, text: String(reader.result ?? '') };
+        pending -= 1;
+        if (pending === 0 && texts.every(entry => entry !== undefined)) {
+          this.receiveMergeFileTexts(texts as { fileName: string; text: string }[]);
+        }
+      };
+      reader.onerror = () => {
+        if (generation !== this.mergeReadGeneration) {
+          return;
+        }
+        pending -= 1;
+        this.mergeFilesReady = false;
+        this.selectedMergeFiles = [];
+        this.resultMessage = `Error: Failed to read file ${file.name}`;
+      };
+      reader.readAsText(file);
+    });
   }
 
   protected readonly TooltipKey = TooltipKey;

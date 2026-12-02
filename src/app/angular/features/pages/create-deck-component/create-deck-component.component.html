@@ -39,6 +39,25 @@
     </div>
   </div>
 
+  <div class="create-deck-container">
+    <div class="button-wrapper">
+      <button class="button" (click)="mergeFileInput.click()">
+        Select JSON
+      </button>
+      <input
+        #mergeFileInput
+        type="file"
+        accept=".json"
+        multiple
+        (change)="onMergeFilesSelected($event)"
+        class="hidden-input"
+      />
+    </div>
+    <ul class="merge-file-list" *ngIf="selectedMergeFileNames.length > 0">
+      <li *ngFor="let name of selectedMergeFileNames">{{ name }}</li>
+    </ul>
+  </div>
+
   <!-- Text field to input deck content -->
   <div class="text-field-container">
     <div class="textarea-wrapper line-numbered">
