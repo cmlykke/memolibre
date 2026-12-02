@@ -1,5 +1,6 @@
 import { FlashCardDeckCreate } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-create';
 import { FlashCardDeckTxt } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-txt';
+import { FlashCard } from '../src/app/angular/core/services/models/flashcard';
 import { FlashCardDeck } from '../src/app/angular/core/services/models/flashcarddeck';
 
 function deckFrom(content: string, name = 'name', info = ''): FlashCardDeck {
@@ -220,5 +221,260 @@ describe('FlashCardDeckTxt.write', () => {
     expect(errors).toEqual([]);
     expect(text).not.toContain('RoundTripDeckName');
     expect(text).not.toContain('RoundTripDeckInfo');
+  });
+});
+
+function sampleCard(overrides: Partial<FlashCard> = {}): FlashCard {
+  return {
+    cardNumber: 4,
+    cardName: '',
+    frontSide: 'front',
+    backSide: 'back',
+    primaryInfo: '',
+    secondaryInfo: '',
+    notableCards: [],
+    dateOfLastReview: '2000-12-31',
+    repetitionValue: 0,
+    repetitionHistory: [0, 0, 0, 0, 0],
+    tags: [],
+    ...overrides,
+  };
+}
+
+function sampleDeck(cards: FlashCard[], tags: Record<string, string> = {}): FlashCardDeck {
+  return {
+    deckName: 'name',
+    deckInfo: '',
+    settings: {},
+    tags,
+    cards,
+  };
+}
+
+function expectRefusal(deck: FlashCardDeck, reasons: string[]): void {
+  const [text, errors] = FlashCardDeckTxt.write(deck);
+  expect(text).toBeNull();
+  expect(errors).toEqual(reasons);
+}
+
+describe('FlashCardDeckTxt.write refusals', () => {
+  it('refuses a deck with no cards', () => {
+    expectRefusal(
+      sampleDeck([]),
+      ['The deck has no cards. Text for Create Deck needs at least one.'],
+    );
+  });
+
+  it('refuses a card number that is not an integer', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 1, frontSide: 'front one', backSide: 'back one' }),
+        sampleCard({ cardNumber: 1.5, frontSide: 'front two', backSide: 'back two' }),
+      ]),
+      ['Card at position 2 has a card number that is not an integer.'],
+    );
+  });
+
+  it('refuses two cards numbered 4', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 4, frontSide: 'front one', backSide: 'back one' }),
+        sampleCard({ cardNumber: 4, frontSide: 'front two', backSide: 'back two' }),
+      ]),
+      ['Card number 4 is used more than once.'],
+    );
+  });
+
+  it('refuses a later card number lower than an earlier one', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 2, frontSide: 'front one', backSide: 'back one' }),
+        sampleCard({ cardNumber: 1, frontSide: 'front two', backSide: 'back two' }),
+      ]),
+      ['Card number 1 is out of order.'],
+    );
+  });
+
+  it('refuses notable cards that are not a list', () => {
+    const card = sampleCard();
+    (card as { notableCards: unknown }).notableCards = null;
+    expectRefusal(sampleDeck([card]), ['Card number 4 notable cards are not a list.']);
+  });
+
+  it('refuses a notable entry that is not an integer', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ notableCards: [1.5] })]),
+      ['Card number 4 has a notable card that is not an integer.'],
+    );
+  });
+
+  it('refuses a notable number that is not a card in the deck', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ notableCards: [9] })]),
+      ['Card number 4 has notable card 9, which is not a card in the deck.'],
+    );
+  });
+
+  it('refuses an empty front', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ frontSide: '' })]),
+      ['Card number 4 has an empty front.'],
+    );
+  });
+
+  it('refuses a front that is only spaces', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ frontSide: '   ' })]),
+      ['Card number 4 has an empty front.'],
+    );
+  });
+
+  it('refuses a back that is only a newline', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ backSide: '\n' })]),
+      ['Card number 4 has an empty back.'],
+    );
+  });
+
+  it('refuses a front with a trailing space', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ frontSide: 'front ' })]),
+      ['Card number 4 front would change when read back.'],
+    );
+  });
+
+  it('refuses a glossary note with a trailing space', () => {
+    expectRefusal(
+      sampleDeck([sampleCard()], { math: 'notes ' }),
+      ['Tag "math" description would change when read back.'],
+    );
+  });
+
+  it('refuses a front line that begins with #', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ frontSide: '# title' })]),
+      ['Card number 4 front contains a line the Create Deck parser would treat as a marker.'],
+    );
+  });
+
+  it('refuses a glossary line that begins with ////', () => {
+    expectRefusal(
+      sampleDeck([sampleCard()], { math: '//// more' }),
+      ['Tag "math" description contains a line the Create Deck parser would treat as a marker.'],
+    );
+  });
+
+  it('refuses a carriage return in a back', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ backSide: 'hel\rlo' })]),
+      ['Card number 4 back contains a carriage return.'],
+    );
+  });
+
+  it('refuses tag MyDeck on a card', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ tags: ['MyDeck'] })]),
+      [
+        'Card number 4 has tag "MyDeck", which Create Deck cannot read.',
+        'Card number 4 uses tag "MyDeck", which has no glossary entry.',
+      ],
+    );
+  });
+
+  it('refuses tag MyDeck only in the glossary', () => {
+    expectRefusal(
+      sampleDeck([sampleCard()], { MyDeck: 'notes' }),
+      ['Tag "MyDeck" in the glossary is not a Create Deck tag.'],
+    );
+  });
+
+  it('refuses a duplicate tag on one card', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ tags: ['math', 'math'] })], { math: 'about' }),
+      ['Card number 4 lists tag "math" more than once.'],
+    );
+  });
+
+  it('refuses a card tag with no glossary key', () => {
+    expectRefusal(
+      sampleDeck([sampleCard({ tags: ['math'] })]),
+      ['Card number 4 uses tag "math", which has no glossary entry.'],
+    );
+  });
+
+  it('refuses a glossary value that is not a string', () => {
+    const deck = sampleDeck([sampleCard()]);
+    (deck.tags as Record<string, unknown>)['math'] = 5;
+    expectRefusal(deck, ['Tag "math" description is not text.']);
+  });
+
+  it('refuses a duplicate front', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 4, frontSide: 'same', backSide: 'back four' }),
+        sampleCard({ cardNumber: 5, frontSide: 'same', backSide: 'back five' }),
+      ]),
+      ['Card number 5 front matches card number 4.'],
+    );
+  });
+
+  it('refuses a duplicate back', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 4, frontSide: 'front four', backSide: 'same' }),
+        sampleCard({ cardNumber: 5, frontSide: 'front five', backSide: 'same' }),
+      ]),
+      ['Card number 5 back matches card number 4.'],
+    );
+  });
+
+  it('refuses a back equal to another card\'s front', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 4, frontSide: 'shared', backSide: 'back four' }),
+        sampleCard({ cardNumber: 5, frontSide: 'front five', backSide: 'shared' }),
+      ]),
+      ['Card number 5 back matches the front of card number 4.'],
+    );
+  });
+
+  it('returns both sentences in card order', () => {
+    expectRefusal(
+      sampleDeck([
+        sampleCard({ cardNumber: 4, frontSide: 'front ', backSide: 'back four' }),
+        sampleCard({ cardNumber: 5, frontSide: 'front five', backSide: '' }),
+      ]),
+      [
+        'Card number 4 front would change when read back.',
+        'Card number 5 has an empty back.',
+      ],
+    );
+  });
+
+  it('still returns text when only repetition or settings differ', () => {
+    const deck = deckFrom('## Front one\n### Back one');
+    const [before, beforeErrors] = FlashCardDeckTxt.write(deck);
+    expect(beforeErrors).toEqual([]);
+    deck.cards[0].repetitionValue = 5;
+    deck.settings = { practice: { hint: 'on' } };
+    const [text, errors] = FlashCardDeckTxt.write(deck);
+    expect(errors).toEqual([]);
+    expect(text).toBe(before);
+  });
+
+  it('writes a different notable list and reads that list back', () => {
+    const deck = deckFrom(
+      '## front a\n### back a\n#######\n2\n\n## front b\n### back b\n#######\n9',
+    );
+    const [before, beforeErrors] = FlashCardDeckTxt.write(deck);
+    expect(beforeErrors).toEqual([]);
+    deck.cards[0].notableCards = [9, 2];
+    const [text, errors] = FlashCardDeckTxt.write(deck);
+    expect(errors).toEqual([]);
+    expect(text).not.toBe(before);
+    const [again, againErrors] = FlashCardDeckCreate.createNewDeck(text!, 'name');
+    expect(againErrors).toEqual([]);
+    expect(again!.cards[0].notableCards).toEqual([9, 2]);
+    expect(again!.cards[1].notableCards).toEqual([]);
   });
 });
