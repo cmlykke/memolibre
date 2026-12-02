@@ -215,13 +215,171 @@ Back content1`;
     });
   });
 
-  describe('a line that starts with 7 or more hashes', () => {
+  describe('a line that starts with 9 or more hashes', () => {
     const input = `## Front1
 ### Back1
-####### Too many`;
-    const messages = ['Line 3: hash len not 1-6'];
+######### Too many`;
+    const messages = ['Line 3: hash len not 1-8'];
 
-    it('rejects a line that starts with 7 or more hashes', () => {
+    it('rejects a line that starts with 9 or more hashes', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('cards with no card-number section', () => {
+    const input = `## Front one
+### Back one
+
+## Front two
+### Back two`;
+
+    it('numbers the cards 1, 2 and leaves notable cards empty', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards.map(card => card.cardNumber)).toEqual([1, 2]);
+      expect(deck!.cards.map(card => card.notableCards)).toEqual([[], []]);
+    });
+  });
+
+  describe('a card number on the lines under #######', () => {
+    const input = `## Front
+### Back
+#######
+4`;
+
+    it('stores that number', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards.map(card => card.cardNumber)).toEqual([4]);
+      expect(deck!.cards[0].notableCards).toEqual([]);
+    });
+  });
+
+  describe('a card number on the ####### line', () => {
+    const input = `## Front
+### Back
+####### 4`;
+
+    it('stores that number', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards.map(card => card.cardNumber)).toEqual([4]);
+    });
+  });
+
+  describe('every card numbered', () => {
+    const input = `## Front one
+### Back one
+#######
+4
+
+## Front two
+### Back two
+#######
+10`;
+
+    it('keeps 4 then 10 in card order', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards.map(card => card.cardNumber)).toEqual([4, 10]);
+    });
+  });
+
+  describe('one card numbered and one not', () => {
+    const input = `## Front one
+### Back one
+
+## Front two
+### Back two
+#######
+4`;
+    const messages = ['Line 1: every card needs a number (#######) once any card has one.'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('the same card number twice', () => {
+    const input = `## Front one
+### Back one
+#######
+4
+
+## Front two
+### Back two
+#######
+4`;
+    const messages = ['Line 8: card number 4 is already used on line 3.'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a card number with extra words', () => {
+    const input = `## Front
+### Back
+####### 4 extra`;
+    const messages = ['Line 3: card number must be one integer.'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a card number with a leading zero', () => {
+    const input = `## Front
+### Back
+####### 04`;
+    const messages = ['Line 3: card number must be one integer.'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a card number before the front', () => {
+    const input = `####### 4
+## Front
+### Back`;
+    const messages = ['Line 1: section out of order'];
+
+    it('rejects the file', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
     });
 

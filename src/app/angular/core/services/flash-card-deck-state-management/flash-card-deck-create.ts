@@ -2,9 +2,10 @@ import { FlashCardDeck } from '../../../core/services/models/flashcarddeck';
 import { FlashCard } from '../../../core/services/models/flashcard';
 
 /**
- * A card section is a line that starts with 1–6 '#' characters.
+ * A card section is a line that starts with 1–8 '#' characters.
  * Blank lines belong to the current section. A later '#' or '##' starts
  * another card. '////' starts the glossary and ends the cards.
+ * '#######' is an optional card number after the back.
  */
 export class FlashCardDeckCreate {
 
@@ -57,6 +58,7 @@ export class FlashCardDeckCreate {
     const errors: string[] = [];
     const cards: FlashCard[] = [];
     const sectionLines: { front: number; back: number }[] = [];
+    const cardNumbers: { text: string | null; line: number }[] = [];
     const glossary: { name: string; description: string }[] = [];
     const tagSections: TagSourceLine[][] = [];
 
@@ -79,6 +81,7 @@ export class FlashCardDeckCreate {
       }
       if (!frontMissing && !backMissing) {
         sectionLines.push({ front: card.frontLine, back: card.backLine });
+        cardNumbers.push({ text: card.numberText, line: card.numberLine });
         cards.push(this.toFlashCard(card, cardNumber++));
       }
       card = null;
@@ -111,8 +114,8 @@ export class FlashCardDeckCreate {
       }
 
       if (inGlossary) {
-        if (/^(#{7,})/.test(line)) {
-          errors.push(`Line ${lineNo}: hash len not 1-6`);
+        if (/^(#{9,})/.test(line)) {
+          errors.push(`Line ${lineNo}: hash len not 1-8`);
         } else if (/^(#+)/.test(line)) {
           errors.push(`Line ${lineNo}: card section after the glossary`);
         } else if (gloss) {
@@ -121,12 +124,12 @@ export class FlashCardDeckCreate {
         continue;
       }
 
-      if (/^(#{7,})/.test(line)) {
-        errors.push(`Line ${lineNo}: hash len not 1-6`);
+      if (/^(#{9,})/.test(line)) {
+        errors.push(`Line ${lineNo}: hash len not 1-8`);
         continue;
       }
 
-      const marker = line.match(/^(#{1,6})(.*)$/);
+      const marker = line.match(/^(#{1,8})(.*)$/);
       if (!marker) {
         if (card && card.section && !skipSection) {
           card.buffer.push(line);
@@ -195,6 +198,30 @@ export class FlashCardDeckCreate {
     closeCard();
     closeGloss();
 
+    const anyNumber = cardNumbers.some(source => source.text !== null);
+    if (anyNumber) {
+      const used = new Map<number, number>();
+      for (let n = 0; n < cards.length; n++) {
+        const source = cardNumbers[n];
+        if (source.text === null) {
+          errors.push(`Line ${sectionLines[n].front}: every card needs a number (#######) once any card has one.`);
+          continue;
+        }
+        const parsed = this.readCardNumber(source.text);
+        if (parsed === null) {
+          errors.push(`Line ${source.line}: card number must be one integer.`);
+          continue;
+        }
+        const earlier = used.get(parsed);
+        if (earlier !== undefined) {
+          errors.push(`Line ${source.line}: card number ${parsed} is already used on line ${earlier}.`);
+          continue;
+        }
+        used.set(parsed, source.line);
+        cards[n].cardNumber = parsed;
+      }
+    }
+
     const frontSeen = new Set<string>();
     const frontLine = new Map<string, number>();
     const backSeen = new Set<string>();
@@ -248,6 +275,8 @@ export class FlashCardDeckCreate {
       backLine: 0,
       reportedMissingFront: false,
       reportedMissingBack: false,
+      numberText: null,
+      numberLine: 0,
       section: null,
       buffer: [],
     };
@@ -256,8 +285,12 @@ export class FlashCardDeckCreate {
   private static openSection(card: OpenCard, level: number, lineNo: number, rest: string): void {
     this.finishSection(card);
     card.level = level;
-    card.section = (['title', 'front', 'back', 'tags', 'primary', 'secondary'] as const)[level - 1];
+    const sections = ['title', 'front', 'back', 'tags', 'primary', 'secondary', 'number'] as const;
+    card.section = sections[level - 1] ?? null;
     card.buffer = rest.length > 0 ? [rest] : [];
+    if (level === 7) {
+      card.numberLine = lineNo;
+    }
     if (level === 2) {
       card.hasFront = true;
       card.frontLine = lineNo;
@@ -276,7 +309,8 @@ export class FlashCardDeckCreate {
     else if (card.section === 'back') card.back = text;
     else if (card.section === 'tags') card.tags = text;
     else if (card.section === 'primary') card.primary = text;
-    else card.secondary = text;
+    else if (card.section === 'secondary') card.secondary = text;
+    else if (card.section === 'number') card.numberText = text;
     card.buffer = [];
     card.section = null;
   }
@@ -369,6 +403,18 @@ export class FlashCardDeckCreate {
     return errors;
   }
 
+  /**
+   * One base-10 integer. No leading zero and no decimal point.
+   * A leading minus is allowed.
+   */
+  private static readCardNumber(text: string): number | null {
+    if (!/^(0|-?[1-9]\d*)$/.test(text)) {
+      return null;
+    }
+    const value = Number(text);
+    return Number.isSafeInteger(value) ? value : null;
+  }
+
   private static parseTags(tagsStr: string): string[] {
     if (!tagsStr.trim()) return [];
     return tagsStr
@@ -400,6 +446,8 @@ interface OpenCard {
   backLine: number;
   reportedMissingFront: boolean;
   reportedMissingBack: boolean;
-  section: 'title' | 'front' | 'back' | 'tags' | 'primary' | 'secondary' | null;
+  numberText: string | null;
+  numberLine: number;
+  section: 'title' | 'front' | 'back' | 'tags' | 'primary' | 'secondary' | 'number' | null;
   buffer: string[];
 }
