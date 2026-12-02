@@ -30,7 +30,8 @@ export class FlashCardDeckMerge {
 
   /**
    * Concatenates source decks in array order and renumbers cards from 1.
-   * Each card gains the tag for its file name. Notable numbers are copied.
+   * Each card gains the tag for its file name. Notable numbers are remapped
+   * within the file they came from.
    */
   public static merge(
     newDeckName: string,
@@ -92,8 +93,13 @@ export class FlashCardDeckMerge {
     const cards: FlashCard[] = [];
     let cardNumber = 1;
     for (const { source, key } of fileTags) {
+      const newNumbers = new Map<number, number>();
+      let next = cardNumber;
       for (const card of source.deck.cards) {
-        cards.push(this.placeCard(card, cardNumber++, key));
+        newNumbers.set(card.cardNumber, next++);
+      }
+      for (const card of source.deck.cards) {
+        cards.push(this.placeCard(card, cardNumber++, key, newNumbers));
       }
     }
 
@@ -106,16 +112,25 @@ export class FlashCardDeckMerge {
     }, []];
   }
 
-  private static placeCard(card: FlashCard, cardNumber: number, fileTag: string): FlashCard {
+  private static placeCard(
+    card: FlashCard,
+    cardNumber: number,
+    fileTag: string,
+    newNumbers: Map<number, number>,
+  ): FlashCard {
     const tags = [...(card.tags ?? [])];
     if (!tags.includes(fileTag)) {
       tags.push(fileTag);
     }
+    const notableCards = (card.notableCards ?? []).flatMap(old => {
+      const remapped = newNumbers.get(old);
+      return remapped === undefined ? [] : [remapped];
+    });
     return {
       ...card,
       cardNumber,
       tags,
-      notableCards: [...(card.notableCards ?? [])],
+      notableCards,
     };
   }
 

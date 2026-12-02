@@ -135,7 +135,7 @@ describe('FlashCardDeckMerge.merge', () => {
     });
     expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1, 2, 3]);
     expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['cat', 'dog', 'oak']);
-    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[5], [], []]);
+    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[2], [], []]);
     expect(deck?.cards.map(entry => entry.tags)).toEqual([
       ['pets', 'animals'],
       ['animals'],
@@ -144,7 +144,7 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(deck?.cards[0].repetitionValue).toBe(3);
 
     animals.deck.cards[0].notableCards.push(9);
-    expect(deck?.cards[0].notableCards).toEqual([5]);
+    expect(deck?.cards[0].notableCards).toEqual([2]);
     animals.deck.cards[0].notableCards.pop();
   });
 
@@ -200,6 +200,34 @@ describe('FlashCardDeckMerge.merge', () => {
 
     expect(deck).toBeNull();
     expect(errors).toEqual(['File "animals.json" has repeated card number 2.']);
+  });
+
+  it('drops a notable number that is not a card in the same file', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 2, frontSide: 'cat', notableCards: [5, 7] }),
+        card({ cardNumber: 5, frontSide: 'dog' }),
+      ]),
+      source('plants.json', [
+        card({ cardNumber: 7, frontSide: 'oak' }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['cat', 'dog', 'oak']);
+    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[2], [], []]);
+  });
+
+  it('points a notable card at the card\'s own new number', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 4, frontSide: 'cat', notableCards: [4] }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1]);
+    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[1]]);
   });
 
   it('does not repeat a file tag the card already has, and appends a new one', () => {
