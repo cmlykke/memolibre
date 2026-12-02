@@ -6,6 +6,7 @@ import { FlashCard } from '../../../core/services/models/flashcard';
  * Blank lines belong to the current section. A later '#' or '##' starts
  * another card. '////' starts the glossary and ends the cards.
  * '#######' is an optional card number after the back.
+ * '########' is an optional notable-card list after that.
  */
 export class FlashCardDeckCreate {
 
@@ -59,6 +60,7 @@ export class FlashCardDeckCreate {
     const cards: FlashCard[] = [];
     const sectionLines: { front: number; back: number }[] = [];
     const cardNumbers: { text: string | null; line: number }[] = [];
+    const notableLists: { text: string | null; line: number }[] = [];
     const glossary: { name: string; description: string }[] = [];
     const tagSections: TagSourceLine[][] = [];
 
@@ -82,6 +84,7 @@ export class FlashCardDeckCreate {
       if (!frontMissing && !backMissing) {
         sectionLines.push({ front: card.frontLine, back: card.backLine });
         cardNumbers.push({ text: card.numberText, line: card.numberLine });
+        notableLists.push({ text: card.notableText, line: card.notableLine });
         cards.push(this.toFlashCard(card, cardNumber++));
       }
       card = null;
@@ -222,6 +225,19 @@ export class FlashCardDeckCreate {
       }
     }
 
+    for (let n = 0; n < cards.length; n++) {
+      const source = notableLists[n];
+      if (source.text === null) {
+        continue;
+      }
+      const parsed = this.readNotableCards(source.text);
+      if (parsed === null) {
+        errors.push(`Line ${source.line}: notable cards must be integers.`);
+        continue;
+      }
+      cards[n].notableCards = parsed;
+    }
+
     const frontSeen = new Set<string>();
     const frontLine = new Map<string, number>();
     const backSeen = new Set<string>();
@@ -277,6 +293,8 @@ export class FlashCardDeckCreate {
       reportedMissingBack: false,
       numberText: null,
       numberLine: 0,
+      notableText: null,
+      notableLine: 0,
       section: null,
       buffer: [],
     };
@@ -285,11 +303,14 @@ export class FlashCardDeckCreate {
   private static openSection(card: OpenCard, level: number, lineNo: number, rest: string): void {
     this.finishSection(card);
     card.level = level;
-    const sections = ['title', 'front', 'back', 'tags', 'primary', 'secondary', 'number'] as const;
+    const sections = ['title', 'front', 'back', 'tags', 'primary', 'secondary', 'number', 'notable'] as const;
     card.section = sections[level - 1] ?? null;
     card.buffer = rest.length > 0 ? [rest] : [];
     if (level === 7) {
       card.numberLine = lineNo;
+    }
+    if (level === 8) {
+      card.notableLine = lineNo;
     }
     if (level === 2) {
       card.hasFront = true;
@@ -311,6 +332,7 @@ export class FlashCardDeckCreate {
     else if (card.section === 'primary') card.primary = text;
     else if (card.section === 'secondary') card.secondary = text;
     else if (card.section === 'number') card.numberText = text;
+    else if (card.section === 'notable') card.notableText = text;
     card.buffer = [];
     card.section = null;
   }
@@ -415,6 +437,25 @@ export class FlashCardDeckCreate {
     return Number.isSafeInteger(value) ? value : null;
   }
 
+  /**
+   * Notable cards are integers separated by whitespace.
+   * An empty section is an empty list. One bad token rejects the list.
+   */
+  private static readNotableCards(text: string): number[] | null {
+    if (text === '') {
+      return [];
+    }
+    const values: number[] = [];
+    for (const token of text.split(/\s+/)) {
+      const parsed = this.readCardNumber(token);
+      if (parsed === null) {
+        return null;
+      }
+      values.push(parsed);
+    }
+    return values;
+  }
+
   private static parseTags(tagsStr: string): string[] {
     if (!tagsStr.trim()) return [];
     return tagsStr
@@ -448,6 +489,8 @@ interface OpenCard {
   reportedMissingBack: boolean;
   numberText: string | null;
   numberLine: number;
-  section: 'title' | 'front' | 'back' | 'tags' | 'primary' | 'secondary' | 'number' | null;
+  notableText: string | null;
+  notableLine: number;
+  section: 'title' | 'front' | 'back' | 'tags' | 'primary' | 'secondary' | 'number' | 'notable' | null;
   buffer: string[];
 }

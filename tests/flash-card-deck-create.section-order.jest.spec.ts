@@ -389,4 +389,105 @@ Back content1`;
       expect(errors).toEqual(messages);
     });
   });
+
+  describe('a card with no notable-card section', () => {
+    const input = `## Front
+### Back`;
+
+    it('leaves notable cards empty', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards[0].notableCards).toEqual([]);
+    });
+  });
+
+  describe('notable cards on the lines under ########', () => {
+    const input = `## Front
+### Back
+########
+9 2`;
+
+    it('stores 9 then 2', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards[0].notableCards).toEqual([9, 2]);
+    });
+  });
+
+  describe('notable cards on the ######## line', () => {
+    const input = `## Front
+### Back
+######## 9 9 2`;
+
+    it('keeps a repeated number', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards[0].notableCards).toEqual([9, 9, 2]);
+    });
+  });
+
+  describe('an empty notable-card section', () => {
+    const input = `## Front
+### Back
+########`;
+
+    it('stores an empty list', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards[0].notableCards).toEqual([]);
+    });
+  });
+
+  describe('a notable card that is not an integer', () => {
+    const input = `## Front
+### Back
+######## 9 x`;
+    const messages = ['Line 3: notable cards must be integers.'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('notable cards before the back', () => {
+    const input = `######## 9
+## Front
+### Back`;
+    const messages = ['Line 1: section out of order'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a card number and a notable list', () => {
+    const input = `## Front
+### Back
+####### 4
+######## 9 2`;
+
+    it('keeps both', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards[0].cardNumber).toBe(4);
+      expect(deck!.cards[0].notableCards).toEqual([9, 2]);
+    });
+  });
 });
