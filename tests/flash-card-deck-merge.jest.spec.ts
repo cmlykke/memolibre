@@ -1,4 +1,6 @@
 import { FlashCardDeckMerge } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-merge';
+import { FlashCard } from '../src/app/angular/core/services/models/flashcard';
+import { FlashCardDeck } from '../src/app/angular/core/services/models/flashcarddeck';
 
 describe('FlashCardDeckMerge.tagForFileName', () => {
   it('removes a .json suffix and the spaces in the title', () => {
@@ -55,5 +57,139 @@ describe('FlashCardDeckMerge.tagForFileName', () => {
 
     expect(error).toBeNull();
     expect(key).toBe('animals');
+  });
+});
+
+function card(fields: Partial<FlashCard>): FlashCard {
+  return {
+    cardNumber: 0,
+    cardName: '',
+    frontSide: '',
+    backSide: '',
+    primaryInfo: '',
+    secondaryInfo: '',
+    notableCards: [],
+    dateOfLastReview: '2000-12-31',
+    repetitionValue: 0,
+    repetitionHistory: [0, 0, 0, 0, 0],
+    tags: [],
+    ...fields,
+  };
+}
+
+function source(
+  fileName: string,
+  cards: FlashCard[],
+  tags: Record<string, string> = {},
+): { fileName: string; deck: FlashCardDeck } {
+  return {
+    fileName,
+    deck: {
+      deckName: 'source name',
+      deckInfo: 'source info',
+      settings: { 'practice-settings': { skipBackSide: 'true' } },
+      tags,
+      cards,
+    },
+  };
+}
+
+describe('FlashCardDeckMerge.merge', () => {
+  const animals = source('animals.json', [
+    card({
+      cardNumber: 2,
+      frontSide: 'cat',
+      tags: ['pets'],
+      notableCards: [5],
+      repetitionValue: 3,
+    }),
+    card({
+      cardNumber: 5,
+      frontSide: 'dog',
+      tags: [],
+      notableCards: [],
+    }),
+  ], { pets: 'about pets' });
+
+  const plants = source('plants.json', [
+    card({
+      cardNumber: 1,
+      frontSide: 'oak',
+      tags: [],
+      notableCards: [],
+    }),
+  ], { pets: 'should lose', leaf: 'green' });
+
+  it('concatenates the worked example in file order and renumbers from 1', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('  Biology  ', '  notes  ', [animals, plants]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.deckName).toBe('Biology');
+    expect(deck?.deckInfo).toBe('notes');
+    expect(deck?.settings).toEqual({});
+    expect(deck?.tags).toEqual({ pets: 'about pets', leaf: 'green' });
+    expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1, 2, 3]);
+    expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['cat', 'dog', 'oak']);
+    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[5], [], []]);
+    expect(deck?.cards.map(entry => entry.tags)).toEqual([['pets'], [], []]);
+    expect(deck?.cards[0].repetitionValue).toBe(3);
+
+    animals.deck.cards[0].notableCards.push(9);
+    expect(deck?.cards[0].notableCards).toEqual([5]);
+    animals.deck.cards[0].notableCards.pop();
+  });
+
+  it('stores an empty info string', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '   ', [plants]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.deckInfo).toBe('');
+  });
+
+  it('returns no deck when the name is missing or whitespace', () => {
+    expect(FlashCardDeckMerge.merge('   ', 'notes', [animals])).toEqual(
+      [null, ['Deck name is required.']],
+    );
+    expect(FlashCardDeckMerge.merge('', 'notes', [animals])).toEqual(
+      [null, ['Deck name is required.']],
+    );
+  });
+
+  it('returns no deck when no files are selected', () => {
+    expect(FlashCardDeckMerge.merge('Biology', '', [])).toEqual(
+      [null, ['Select at least one JSON deck.']],
+    );
+  });
+
+  it('returns no deck when a card number is missing and names the file', () => {
+    const broken = source('animals.json', [card({ frontSide: 'cat' })]);
+    delete (broken.deck.cards[0] as Partial<FlashCard>).cardNumber;
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [broken]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['File "animals.json" has a card with no card number.']);
+  });
+
+  it('returns no deck when a card number is not a number and names the file', () => {
+    const broken = source('plants.json', [card({ frontSide: 'oak' })]);
+    (broken.deck.cards[0] as { cardNumber: unknown }).cardNumber = '1';
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [broken]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['File "plants.json" has a card number that is not a number.']);
+  });
+
+  it('returns no deck when a card number is repeated and names the file', () => {
+    const broken = source('animals.json', [
+      card({ cardNumber: 2, frontSide: 'cat' }),
+      card({ cardNumber: 2, frontSide: 'dog' }),
+    ]);
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [broken, plants]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['File "animals.json" has repeated card number 2.']);
   });
 });

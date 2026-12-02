@@ -1,6 +1,14 @@
+import { FlashCard } from '../../../core/services/models/flashcard';
+import { FlashCardDeck } from '../../../core/services/models/flashcarddeck';
+
+export interface DeckMergeSource {
+  fileName: string;
+  deck: FlashCardDeck;
+}
+
 /**
- * File-title tags for a merged deck.
- * The tag is derived from the file name alone. Deck contents are not read.
+ * Merges JSON decks into one deck.
+ * File-title tags are derived from the file name alone.
  */
 export class FlashCardDeckMerge {
   /**
@@ -18,5 +26,87 @@ export class FlashCardDeckMerge {
       return [null, `File name "${fileName}" must contain only visible ASCII characters.`];
     }
     return [key, null];
+  }
+
+  /**
+   * Concatenates source decks in array order and renumbers cards from 1.
+   * Card fields other than cardNumber are copied. File-title tags are not added.
+   */
+  public static merge(
+    newDeckName: string,
+    newDeckInfo: string,
+    sources: DeckMergeSource[],
+  ): [FlashCardDeck | null, string[]] {
+    const deckName = newDeckName.trim();
+    if (!deckName) {
+      return [null, ['Deck name is required.']];
+    }
+    if (sources.length === 0) {
+      return [null, ['Select at least one JSON deck.']];
+    }
+
+    const errors: string[] = [];
+    for (const source of sources) {
+      errors.push(...this.cardNumberErrors(source.fileName, source.deck.cards));
+    }
+    if (errors.length !== 0) {
+      return [null, errors];
+    }
+
+    const tags: Record<string, string> = {};
+    for (const source of sources) {
+      for (const [key, value] of Object.entries(source.deck.tags ?? {})) {
+        if (!Object.prototype.hasOwnProperty.call(tags, key)) {
+          tags[key] = value;
+        }
+      }
+    }
+
+    const cards: FlashCard[] = [];
+    let cardNumber = 1;
+    for (const source of sources) {
+      for (const card of source.deck.cards) {
+        cards.push({
+          ...card,
+          cardNumber: cardNumber++,
+          tags: [...(card.tags ?? [])],
+          notableCards: [...(card.notableCards ?? [])],
+        });
+      }
+    }
+
+    return [{
+      deckName,
+      deckInfo: newDeckInfo.trim(),
+      settings: {},
+      tags,
+      cards,
+    }, []];
+  }
+
+  private static cardNumberErrors(fileName: string, cards: FlashCard[]): string[] {
+    const errors: string[] = [];
+    const seen = new Set<number>();
+    const reportedRepeats = new Set<number>();
+    for (const card of cards) {
+      const value = card?.cardNumber as unknown;
+      if (value === undefined || value === null) {
+        errors.push(`File "${fileName}" has a card with no card number.`);
+        continue;
+      }
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        errors.push(`File "${fileName}" has a card number that is not a number.`);
+        continue;
+      }
+      if (seen.has(value)) {
+        if (!reportedRepeats.has(value)) {
+          reportedRepeats.add(value);
+          errors.push(`File "${fileName}" has repeated card number ${value}.`);
+        }
+        continue;
+      }
+      seen.add(value);
+    }
+    return errors;
   }
 }
