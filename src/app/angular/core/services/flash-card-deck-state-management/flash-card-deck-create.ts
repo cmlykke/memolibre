@@ -58,6 +58,7 @@ export class FlashCardDeckCreate {
     const cards: FlashCard[] = [];
     const sectionLines: { front: number; back: number }[] = [];
     const glossary: { name: string; description: string }[] = [];
+    const tagSections: TagSourceLine[][] = [];
 
     let card: OpenCard | null = null;
     let skipSection = false;
@@ -127,8 +128,12 @@ export class FlashCardDeckCreate {
 
       const marker = line.match(/^(#{1,6})(.*)$/);
       if (!marker) {
-        if (card && card.section && !skipSection) card.buffer.push(line);
-        else if (!card && line.trim() !== '') {
+        if (card && card.section && !skipSection) {
+          card.buffer.push(line);
+          if (card.section === 'tags') {
+            tagSections[tagSections.length - 1].push({ lineNo, text: line });
+          }
+        } else if (!card && line.trim() !== '') {
           errors.push(`Line ${lineNo}: text before the first section`);
         }
         continue;
@@ -180,6 +185,11 @@ export class FlashCardDeckCreate {
       }
 
       this.openSection(card, level, lineNo, rest);
+      if (level === 4) {
+        const section: TagSourceLine[] = [];
+        if (rest.length > 0) section.push({ lineNo, text: rest });
+        tagSections.push(section);
+      }
     }
 
     closeCard();
@@ -208,7 +218,7 @@ export class FlashCardDeckCreate {
       }
     }
 
-    errors.push(...this.verifyTagGlossaryRules(input));
+    errors.push(...this.verifyTagGlossaryRules(input, tagSections));
     if (cards.length === 0 && errors.length === 0 && input.trim() !== '') {
       errors.push('The deck must contain at least one card. Each card needs a ## front and a ### back.');
     }
@@ -288,20 +298,20 @@ export class FlashCardDeckCreate {
 
   /**
    * Tag glossary rules:
-   * a #### section holds zero or more lowercase-alphanumeric tags, with no
-   * repeats inside that section. Each unique tag in the file needs exactly
-   * one //// line. That line is the tag alone. A description below it is optional.
+   * each #### section the card parser accepts holds zero or more
+   * lowercase-alphanumeric tags, with no repeats inside that section.
+   * Each unique accepted tag needs exactly one //// line. That line is
+   * the tag alone. A description below it is optional. A #### line the
+   * card parser rejects contributes no tags.
    */
-  private static verifyTagGlossaryRules(input: string): string[] {
+  private static verifyTagGlossaryRules(input: string, tagSections: TagSourceLine[][]): string[] {
     const lines = input.split(/\r?\n/);
     const errors: string[] = [];
 
     const tagLine = new Map<string, number>();
     const tagOrder: string[] = [];
-    let collectingTags = false;
-    let sectionTags = new Set<string>();
 
-    const collectTags = (text: string, lineNo: number) => {
+    const collectTags = (text: string, lineNo: number, sectionTags: Set<string>) => {
       for (const tag of text.trim().split(/\s+/).filter(part => part.length > 0)) {
         if (!/^[a-z0-9]+$/.test(tag)) {
           errors.push(`Line ${lineNo}: tag "${tag}" must contain only lowercase alphanumeric characters`);
@@ -319,21 +329,11 @@ export class FlashCardDeckCreate {
       }
     };
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const tagHeading = line.match(/^####([^#].*)?$/);
-      if (tagHeading) {
-        collectingTags = true;
-        sectionTags = new Set<string>();
-        collectTags(tagHeading[1] ?? '', i + 1);
-        continue;
+    for (const section of tagSections) {
+      const sectionTags = new Set<string>();
+      for (const source of section) {
+        collectTags(source.text, source.lineNo, sectionTags);
       }
-      if (!collectingTags) continue;
-      if (line.startsWith('////') || /^(#+)/.test(line)) {
-        collectingTags = false;
-        continue;
-      }
-      collectTags(line, i + 1);
     }
 
     const slashLines = new Map<string, number[]>();
@@ -377,6 +377,11 @@ export class FlashCardDeckCreate {
       .filter(tag => tag.length > 0)
       .filter((item, index, self) => self.indexOf(item) === index);
   }
+}
+
+interface TagSourceLine {
+  lineNo: number;
+  text: string;
 }
 
 interface OpenCard {

@@ -224,6 +224,26 @@ description
         expect(errors).toEqual(messages);
       });
     });
+
+    describe('a #### line after the glossary', () => {
+      const input = `## q
+### a
+#### math
+
+//// math
+#### other`;
+      const messages = ['Line 6: card section after the glossary'];
+
+      it('rejects the #### line and does not ask for a //// entry', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
+    });
   });
 
   describe('a //// line is exactly one tag, with information on the lines below', () => {
@@ -415,6 +435,49 @@ second description`;
       const messages = ['Line 8: duplicate //// line for tag "tag1"'];
 
       it('rejects a second //// line for the same tag and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
+    });
+
+    describe('a second #### on the same card', () => {
+      const input = `## front
+### back
+#### alpha
+#### beta`;
+      const messages = [
+        'Line 4: section out of order',
+        'Line 3: tag "alpha" must have exactly one //// line',
+      ];
+
+      it('keeps the first tag and does not ask for a //// entry for the rejected line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
+    });
+
+    describe('tag words on the lines under a rejected ####', () => {
+      const input = `## front
+### back
+#### alpha
+#### beta
+gamma`;
+      const messages = [
+        'Line 4: section out of order',
+        'Line 3: tag "alpha" must have exactly one //// line',
+      ];
+
+      it('does not ask for a //// entry for words under the rejected line', () => {
         expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
       });
 
