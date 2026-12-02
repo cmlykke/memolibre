@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FlashCardDeck } from '../../../core/services/models/flashcarddeck';
+import { FlashCardDeckJson } from '../../../core/services/flash-card-deck-state-management/flash-card-deck-json';
 import { GlobalStateService } from '../../../shared/services/global-state-service';
 import { TooltipDirective } from '../../../shared/directives/tooltip.directive';
 import {TooltipKey} from '../../../shared/services/tooltip.service';
@@ -59,34 +59,24 @@ export class LoadUserDataComponent {
   handleFile(file: File): void {
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const fileContent = reader.result as string;
-        const parsedData: FlashCardDeck = JSON.parse(fileContent);
-        if (this.isValidFlashCardDeck(parsedData)) {
-          console.log('Parsed FlashCardDeck:', parsedData);
-          this.globalStateService.setFlashCardDeck(parsedData);
-        } else {
-          this.fileName = `Error: File is not of type FlashCardDeck`;
-        }
-      } catch (error) {
-        console.error('Error reading or parsing the file:', error);
-        this.fileName = `Error: Could not parse the file as JSON.`;
+      const fileContent = reader.result as string;
+      const [parsedData, error] = FlashCardDeckJson.read(fileContent);
+      if (parsedData) {
+        console.log('Parsed FlashCardDeck:', parsedData);
+        this.globalStateService.setFlashCardDeck(parsedData);
+        return;
       }
+      if (error === FlashCardDeckJson.syntaxError) {
+        console.error('Error reading or parsing the file:', error);
+        this.fileName = 'Error: Could not parse the file as JSON.';
+        return;
+      }
+      this.fileName = 'Error: File is not of type FlashCardDeck';
     };
     reader.onerror = () => {
       this.fileName = `Error: Failed to read file ${file.name}`;
     };
     reader.readAsText(file);
-  }
-
-  private isValidFlashCardDeck(data: any): data is FlashCardDeck {
-    return (
-      typeof data.deckName === 'string' &&
-      typeof data.deckInfo === 'string' &&
-      typeof data.settings === 'object' &&
-      typeof data.tags === 'object' &&
-      Array.isArray(data.cards)
-    );
   }
 
   downloadFlashCardDeck(): void {
