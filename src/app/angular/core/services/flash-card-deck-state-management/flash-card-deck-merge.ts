@@ -157,17 +157,36 @@ export class FlashCardDeckMerge {
   }
 
   private static notableCardsErrors(fileName: string, cards: FlashCard[]): string[] {
+    const present = new Set<number>();
+    for (const card of cards ?? []) {
+      const number = card?.cardNumber as unknown;
+      if (typeof number === 'number' && Number.isFinite(number)) {
+        present.add(number);
+      }
+    }
+
     const errors: string[] = [];
     for (const card of cards ?? []) {
       const notable = card?.notableCards as unknown;
-      if (notable === undefined || Array.isArray(notable)) {
-        continue;
-      }
       const number = card?.cardNumber as unknown;
       const onCard = typeof number === 'number' && Number.isFinite(number)
         ? ` on card ${number}`
         : '';
-      errors.push(`File "${fileName}" has notable cards that are not a list${onCard}.`);
+      if (notable === undefined) {
+        continue;
+      }
+      if (!Array.isArray(notable)) {
+        errors.push(`File "${fileName}" has notable cards that are not a list${onCard}.`);
+        continue;
+      }
+      const reported = new Set<number>();
+      for (const entry of notable) {
+        if (typeof entry !== 'number' || !Number.isFinite(entry) || present.has(entry) || reported.has(entry)) {
+          continue;
+        }
+        reported.add(entry);
+        errors.push(`File "${fileName}"${onCard} has notable card ${entry}, which is not a card in this file.`);
+      }
     }
     return errors;
   }

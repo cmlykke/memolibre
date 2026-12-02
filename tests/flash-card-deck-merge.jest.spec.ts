@@ -224,7 +224,7 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(errors).toEqual(['File "animals.json" has repeated card number 2.']);
   });
 
-  it('drops a notable number that is not a card in the same file', () => {
+  it('returns no deck when a notable number is not a card in the same file', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', [
         card({ cardNumber: 2, frontSide: 'cat', notableCards: [5, 7] }),
@@ -235,9 +235,10 @@ describe('FlashCardDeckMerge.merge', () => {
       ]),
     ]);
 
-    expect(errors).toEqual([]);
-    expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['cat', 'dog', 'oak']);
-    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[2], [], []]);
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" on card 2 has notable card 7, which is not a card in this file.',
+    ]);
   });
 
   it('points a notable card at the card\'s own new number', () => {
@@ -255,13 +256,13 @@ describe('FlashCardDeckMerge.merge', () => {
   it('remaps each file on its own when card numbers overlap', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', [
-        card({ cardNumber: 10, frontSide: 'cat', notableCards: [30, 10, 2, 20] }),
+        card({ cardNumber: 10, frontSide: 'cat', notableCards: [30, 10, 20] }),
         card({ cardNumber: 30, frontSide: 'dog', notableCards: [10] }),
         card({ cardNumber: 20, frontSide: 'bird', notableCards: [30] }),
       ]),
       source('plants.json', [
-        card({ cardNumber: 10, frontSide: 'oak', notableCards: [30, 20, 10] }),
-        card({ cardNumber: 30, frontSide: 'fern', notableCards: [1] }),
+        card({ cardNumber: 10, frontSide: 'oak', notableCards: [30, 10] }),
+        card({ cardNumber: 30, frontSide: 'fern', notableCards: [10] }),
       ]),
     ]);
 
@@ -273,14 +274,14 @@ describe('FlashCardDeckMerge.merge', () => {
       [1],
       [2],
       [5, 4],
-      [],
+      [4],
     ]);
   });
 
   it('keeps a repeated notable number as two references', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', [
-        card({ cardNumber: 4, frontSide: 'cat', notableCards: [4, 4, 9] }),
+        card({ cardNumber: 4, frontSide: 'cat', notableCards: [4, 4] }),
       ]),
     ]);
 
@@ -344,7 +345,7 @@ describe('FlashCardDeckMerge.merge', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', []),
       source('plants.json', [
-        card({ cardNumber: 4, frontSide: 'oak', notableCards: [4, 1] }),
+        card({ cardNumber: 4, frontSide: 'oak', notableCards: [4] }),
       ]),
     ]);
 

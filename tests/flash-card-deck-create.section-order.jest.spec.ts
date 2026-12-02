@@ -455,10 +455,15 @@ Back content1`;
   });
 
   describe('notable cards on the lines under ########', () => {
-    const input = `## Front
-### Back
+    const input = `## Front two
+### Back two
+####### 2
 ########
-9 2`;
+9 2
+
+## Front nine
+### Back nine
+####### 9`;
 
     it('stores 9 then 2', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
@@ -469,9 +474,14 @@ Back content1`;
   });
 
   describe('notable cards on the ######## line', () => {
-    const input = `## Front
-### Back
-######## 9 9 2`;
+    const input = `## Front two
+### Back two
+####### 2
+######## 9 9 2
+
+## Front nine
+### Back nine
+####### 9`;
 
     it('keeps a repeated number', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
@@ -532,14 +542,36 @@ Back content1`;
     const input = `## Front
 ### Back
 ####### 4
-######## 9 2`;
+######## 4 9
+
+## Other
+### Other back
+####### 9`;
 
     it('keeps both', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
       expect(errors).toEqual([]);
       expect(deck!.cards[0].cardNumber).toBe(4);
-      expect(deck!.cards[0].notableCards).toEqual([9, 2]);
+      expect(deck!.cards[0].notableCards).toEqual([4, 9]);
+      expect(deck!.cards[1].cardNumber).toBe(9);
+    });
+  });
+
+  describe('a notable card that is not in the deck', () => {
+    const input = `## Front
+### Back
+######## 9`;
+    const messages = ['Line 3: notable card 9 is not a card in the deck.'];
+
+    it('rejects the file', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
     });
   });
 });

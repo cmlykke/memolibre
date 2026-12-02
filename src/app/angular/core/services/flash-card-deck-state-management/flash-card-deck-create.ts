@@ -202,26 +202,31 @@ export class FlashCardDeckCreate {
     closeGloss();
 
     const anyNumber = cardNumbers.some(source => source.text !== null);
+    let numbersOk = true;
     if (anyNumber) {
       const used = new Map<number, number>();
       let highest: { value: number; line: number } | null = null;
       for (let n = 0; n < cards.length; n++) {
         const source = cardNumbers[n];
         if (source.text === null) {
+          numbersOk = false;
           errors.push(`Line ${sectionLines[n].front}: every card needs a number (#######) once any card has one.`);
           continue;
         }
         const parsed = this.readCardNumber(source.text);
         if (parsed === null) {
+          numbersOk = false;
           errors.push(`Line ${source.line}: card number must be one integer.`);
           continue;
         }
         const earlier = used.get(parsed);
         if (earlier !== undefined) {
+          numbersOk = false;
           errors.push(`Line ${source.line}: card number ${parsed} is already used on line ${earlier}.`);
           continue;
         }
         if (highest !== null && parsed < highest.value) {
+          numbersOk = false;
           errors.push(`Line ${source.line}: card number ${parsed} is out of order after line ${highest.line}.`);
           used.set(parsed, source.line);
           continue;
@@ -232,6 +237,7 @@ export class FlashCardDeckCreate {
       }
     }
 
+    const presentNumbers = new Set(cards.map(card => card.cardNumber));
     for (let n = 0; n < cards.length; n++) {
       const source = notableLists[n];
       if (source.text === null) {
@@ -243,6 +249,17 @@ export class FlashCardDeckCreate {
         continue;
       }
       cards[n].notableCards = parsed;
+      if (!numbersOk) {
+        continue;
+      }
+      const reported = new Set<number>();
+      for (const value of parsed) {
+        if (presentNumbers.has(value) || reported.has(value)) {
+          continue;
+        }
+        reported.add(value);
+        errors.push(`Line ${source.line}: notable card ${value} is not a card in the deck.`);
+      }
     }
 
     const frontSeen = new Set<string>();
