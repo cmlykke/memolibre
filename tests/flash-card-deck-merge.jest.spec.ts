@@ -230,6 +230,107 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[1]]);
   });
 
+  it('remaps each file on its own when card numbers overlap', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 10, frontSide: 'cat', notableCards: [30, 10, 2, 20] }),
+        card({ cardNumber: 30, frontSide: 'dog', notableCards: [10] }),
+        card({ cardNumber: 20, frontSide: 'bird', notableCards: [30] }),
+      ]),
+      source('plants.json', [
+        card({ cardNumber: 10, frontSide: 'oak', notableCards: [30, 20, 10] }),
+        card({ cardNumber: 30, frontSide: 'fern', notableCards: [1] }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['cat', 'dog', 'bird', 'oak', 'fern']);
+    expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1, 2, 3, 4, 5]);
+    expect(deck?.cards.map(entry => entry.notableCards)).toEqual([
+      [2, 1, 3],
+      [1],
+      [2],
+      [5, 4],
+      [],
+    ]);
+  });
+
+  it('keeps a repeated notable number as two references', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 4, frontSide: 'cat', notableCards: [4, 4, 9] }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards[0].notableCards).toEqual([1, 1]);
+  });
+
+  it('returns no deck when notable cards are present but not a list', () => {
+    const asText = card({ cardNumber: 4, frontSide: 'cat' });
+    (asText as { notableCards: unknown }).notableCards = '4';
+    const asNumber = card({ cardNumber: 5, frontSide: 'dog' });
+    (asNumber as { notableCards: unknown }).notableCards = 5;
+    const asObject = card({ cardNumber: 6, frontSide: 'bird' });
+    (asObject as { notableCards: unknown }).notableCards = { 0: 6 };
+    const asNull = card({ cardNumber: 1, frontSide: 'oak' });
+    (asNull as { notableCards: unknown }).notableCards = null;
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [asText, asNumber, asObject]),
+      source('plants.json', [asNull]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" has notable cards that are not a list on card 4.',
+      'File "animals.json" has notable cards that are not a list on card 5.',
+      'File "animals.json" has notable cards that are not a list on card 6.',
+      'File "plants.json" has notable cards that are not a list on card 1.',
+    ]);
+  });
+
+  it('names the file when notable cards are not a list and the card has no number', () => {
+    const broken = card({ frontSide: 'cat' });
+    delete (broken as Partial<FlashCard>).cardNumber;
+    (broken as { notableCards: unknown }).notableCards = 'nope';
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [broken]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" has a card with no card number.',
+      'File "animals.json" has notable cards that are not a list.',
+    ]);
+  });
+
+  it('treats a missing notable list as empty', () => {
+    const bare = card({ cardNumber: 3, frontSide: 'cat', notableCards: [3] });
+    delete (bare as Partial<FlashCard>).notableCards;
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [bare]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards[0].notableCards).toEqual([]);
+  });
+
+  it('remaps the next file from 1 when the first file has no cards', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', []),
+      source('plants.json', [
+        card({ cardNumber: 4, frontSide: 'oak', notableCards: [4, 1] }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1]);
+    expect(deck?.cards[0].notableCards).toEqual([1]);
+  });
+
   it('does not repeat a file tag the card already has, and appends a new one', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', [

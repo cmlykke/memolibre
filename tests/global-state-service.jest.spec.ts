@@ -171,4 +171,20 @@ describe('GlobalStateService.mergeDecksState', () => {
     expect(deck?.deckName).toBe('My Deck');
     expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
   });
+
+  it('returns an error and leaves the previous deck when notable cards are not a list', () => {
+    service.createNewDeckState(minimalContent, 'My Deck', '');
+    const broken = mergeSource('animals.json', ['cat']);
+    (broken.deck.cards[0] as { notableCards: unknown }).notableCards = 'cat';
+
+    const result = service.mergeDecksState('Biology', '', [broken]);
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'File "animals.json" has notable cards that are not a list on card 1.',
+    });
+    expect(deck?.deckName).toBe('My Deck');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
+  });
 });

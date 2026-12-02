@@ -58,6 +58,7 @@ export class FlashCardDeckMerge {
     const seenFileKeys = new Map<string, string>();
     for (const source of sources) {
       errors.push(...this.cardNumberErrors(source.fileName, source.deck.cards));
+      errors.push(...this.notableCardsErrors(source.fileName, source.deck.cards));
       const [key, titleError] = this.tagForFileName(source.fileName);
       if (!key) {
         errors.push(titleError ?? `File name "${source.fileName}" does not produce a tag.`);
@@ -132,6 +133,22 @@ export class FlashCardDeckMerge {
       tags,
       notableCards,
     };
+  }
+
+  private static notableCardsErrors(fileName: string, cards: FlashCard[]): string[] {
+    const errors: string[] = [];
+    for (const card of cards ?? []) {
+      const notable = card?.notableCards as unknown;
+      if (notable === undefined || Array.isArray(notable)) {
+        continue;
+      }
+      const number = card?.cardNumber as unknown;
+      const onCard = typeof number === 'number' && Number.isFinite(number)
+        ? ` on card ${number}`
+        : '';
+      errors.push(`File "${fileName}" has notable cards that are not a list${onCard}.`);
+    }
+    return errors;
   }
 
   private static cardNumberErrors(fileName: string, cards: FlashCard[]): string[] {
