@@ -66,12 +66,7 @@ export class FlashCardDeckMerge {
     let cardNumber = 1;
     for (const source of sources) {
       for (const card of source.deck.cards) {
-        cards.push({
-          ...card,
-          cardNumber: cardNumber++,
-          tags: [...(card.tags ?? [])],
-          notableCards: [...(card.notableCards ?? [])],
-        });
+        cards.push(this.placeCard(card, cardNumber++));
       }
     }
 
@@ -82,6 +77,15 @@ export class FlashCardDeckMerge {
       tags,
       cards,
     }, []];
+  }
+
+  private static placeCard(card: FlashCard, cardNumber: number): FlashCard {
+    return {
+      ...card,
+      cardNumber,
+      tags: [...(card.tags ?? [])],
+      notableCards: [...(card.notableCards ?? [])],
+    };
   }
 
   private static cardNumberErrors(fileName: string, cards: FlashCard[]): string[] {
