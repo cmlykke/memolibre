@@ -14,7 +14,7 @@ export class FlashCardDeckMerge {
   /**
    * Turns a file name into a tag key.
    * A final ".json" suffix is removed in any letter case, then whitespace
-   * is removed. The key must be non-empty visible ASCII.
+   * is removed. The key must be a Create Deck tag: lowercase letters and digits.
    */
   public static tagForFileName(fileName: string): [string | null, string | null] {
     const withoutSuffix = fileName.replace(/\.json$/i, '');
@@ -22,8 +22,8 @@ export class FlashCardDeckMerge {
     if (!key) {
       return [null, `File name "${fileName}" does not produce a tag.`];
     }
-    if (!/^[\x21-\x7E]+$/.test(key)) {
-      return [null, `File name "${fileName}" must contain only visible ASCII characters.`];
+    if (!/^[a-z0-9]+$/.test(key)) {
+      return [null, `File name "${fileName}" produces the tag "${key}", which must contain only lowercase alphanumeric characters.`];
     }
     return [key, null];
   }

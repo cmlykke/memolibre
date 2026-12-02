@@ -162,12 +162,31 @@ describe('GlobalStateService.mergeDecksState', () => {
     service.createNewDeckState(minimalContent, 'My Deck', '');
 
     const result = service.mergeDecksState('Biology', '', [
-      mergeSource('A B.json', ['one']),
-      mergeSource('AB.json', ['two']),
+      mergeSource('a b.json', ['one']),
+      mergeSource('ab.json', ['two']),
     ]);
     const deck = service.getFlashCardDeck();
 
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({
+      ok: false,
+      error: 'Files "a b.json" and "ab.json" both produce the tag "ab".',
+    });
+    expect(deck?.deckName).toBe('My Deck');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
+  });
+
+  it('leaves the previous deck in place when a file name is not a tag', () => {
+    service.createNewDeckState(minimalContent, 'My Deck', '');
+
+    const result = service.mergeDecksState('Biology', '', [
+      mergeSource('My Deck.json', ['one']),
+    ]);
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'File name "My Deck.json" produces the tag "MyDeck", which must contain only lowercase alphanumeric characters.',
+    });
     expect(deck?.deckName).toBe('My Deck');
     expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
   });

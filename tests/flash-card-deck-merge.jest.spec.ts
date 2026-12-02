@@ -3,32 +3,52 @@ import { FlashCard } from '../src/app/angular/core/services/models/flashcard';
 import { FlashCardDeck } from '../src/app/angular/core/services/models/flashcarddeck';
 
 describe('FlashCardDeckMerge.tagForFileName', () => {
-  it('removes a .json suffix and the spaces in the title', () => {
-    const [key, error] = FlashCardDeckMerge.tagForFileName('My Deck.json');
+  it('removes a .json suffix and the spaces in a lowercase title', () => {
+    const [key, error] = FlashCardDeckMerge.tagForFileName('my deck.json');
 
     expect(error).toBeNull();
-    expect(key).toBe('MyDeck');
+    expect(key).toBe('mydeck');
   });
 
   it('removes a .JSON suffix in any letter case', () => {
-    const [key, error] = FlashCardDeckMerge.tagForFileName('My Deck.JSON');
+    const [key, error] = FlashCardDeckMerge.tagForFileName('my deck.JSON');
 
     expect(error).toBeNull();
-    expect(key).toBe('MyDeck');
+    expect(key).toBe('mydeck');
   });
 
-  it('keeps a download name that is already a legal key', () => {
+  it('keeps digits in the tag', () => {
+    const [key, error] = FlashCardDeckMerge.tagForFileName('chapter2.json');
+
+    expect(error).toBeNull();
+    expect(key).toBe('chapter2');
+  });
+
+  it('rejects an uppercase letter in the tag', () => {
+    const [key, error] = FlashCardDeckMerge.tagForFileName('My Deck.json');
+
+    expect(key).toBeNull();
+    expect(error).toBe(
+      'File name "My Deck.json" produces the tag "MyDeck", which must contain only lowercase alphanumeric characters.',
+    );
+  });
+
+  it('rejects a download name that is not a tag', () => {
     const [key, error] = FlashCardDeckMerge.tagForFileName('2026-02-09_15:24_Spanish.json');
 
-    expect(error).toBeNull();
-    expect(key).toBe('2026-02-09_15:24_Spanish');
+    expect(key).toBeNull();
+    expect(error).toBe(
+      'File name "2026-02-09_15:24_Spanish.json" produces the tag "2026-02-09_15:24_Spanish", which must contain only lowercase alphanumeric characters.',
+    );
   });
 
-  it('keeps .json when it is not the final suffix', () => {
+  it('does not strip .json when it is not the final suffix, then rejects that key', () => {
     const [key, error] = FlashCardDeckMerge.tagForFileName('notes.json.bak');
 
-    expect(error).toBeNull();
-    expect(key).toBe('notes.json.bak');
+    expect(key).toBeNull();
+    expect(error).toBe(
+      'File name "notes.json.bak" produces the tag "notes.json.bak", which must contain only lowercase alphanumeric characters.',
+    );
   });
 
   it('rejects a name that is only the suffix', () => {
@@ -45,11 +65,13 @@ describe('FlashCardDeckMerge.tagForFileName', () => {
     expect(error).toBe('File name "   .json" does not produce a tag.');
   });
 
-  it('rejects a name that still has a character outside visible ASCII', () => {
+  it('rejects a name that contains a character outside lowercase letters and digits', () => {
     const [key, error] = FlashCardDeckMerge.tagForFileName('café.json');
 
     expect(key).toBeNull();
-    expect(error).toBe('File name "café.json" must contain only visible ASCII characters.');
+    expect(error).toBe(
+      'File name "café.json" produces the tag "café", which must contain only lowercase alphanumeric characters.',
+    );
   });
 
   it('uses only the file name', () => {
@@ -362,12 +384,23 @@ describe('FlashCardDeckMerge.merge', () => {
 
   it('returns no deck when two file names produce the same tag', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
-      source('A B.json', [card({ cardNumber: 1 })]),
-      source('AB.json', [card({ cardNumber: 1 })]),
+      source('a b.json', [card({ cardNumber: 1 })]),
+      source('ab.json', [card({ cardNumber: 1 })]),
     ]);
 
     expect(deck).toBeNull();
-    expect(errors).toEqual(['Files "A B.json" and "AB.json" both produce the tag "AB".']);
+    expect(errors).toEqual(['Files "a b.json" and "ab.json" both produce the tag "ab".']);
+  });
+
+  it('returns no deck when a file name is not a tag', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('My Deck.json', [card({ cardNumber: 1 })]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File name "My Deck.json" produces the tag "MyDeck", which must contain only lowercase alphanumeric characters.',
+    ]);
   });
 
   it('returns no deck when the file tag is already in a deck', () => {
@@ -409,7 +442,7 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(errors).toEqual([
       'File name ".json" does not produce a tag.',
       'File "animals.json" already uses the tag "animals".',
-      'File name "café.json" must contain only visible ASCII characters.',
+      'File name "café.json" produces the tag "café", which must contain only lowercase alphanumeric characters.',
     ]);
   });
 });
