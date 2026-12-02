@@ -148,6 +148,21 @@ chem info`;
       expect(errors).toEqual(['Please enter deck content.']);
     });
 
+    describe('plain text with no cards', () => {
+      const input = 'hello there';
+      const messages = ['The deck must contain at least one card. Each card needs a ## front and a ### back.'];
+
+      it('reports that the deck has no cards', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
+    });
+
     it('returns no deck when content is whitespace', () => {
       const content = '  \n\t';
       expect(FlashCardDeckCreate.verifyNewDeckContent(content)).toEqual([]);

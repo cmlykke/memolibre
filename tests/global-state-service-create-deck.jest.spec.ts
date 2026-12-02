@@ -51,6 +51,15 @@ describe('GlobalStateService.createNewDeckState', () => {
     expect(service.getState().practiceSession.deck).toBeNull();
   });
 
+  it('shows the no-card message and does not store a deck', () => {
+    const result = service.createNewDeckState('hello there', 'My Deck', '');
+    expect(result.ok).toBe(false);
+    expect((result as any).error).toBe(
+      'The deck must contain at least one card. Each card needs a ## front and a ### back.',
+    );
+    expect(service.getState().practiceSession.deck).toBeNull();
+  });
+
   it('shows each parser error on its own line and does not store a deck', () => {
     const invalidContent = '## Dup Front\n### Dup Back\n\n## Dup Front\n### Dup Back';
     const result = service.createNewDeckState(invalidContent, 'My Deck', '');

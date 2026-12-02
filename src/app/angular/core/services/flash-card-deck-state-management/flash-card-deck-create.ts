@@ -206,6 +206,9 @@ export class FlashCardDeckCreate {
     }
 
     errors.push(...this.verifyTagGlossaryRules(input));
+    if (cards.length === 0 && errors.length === 0 && input.trim() !== '') {
+      errors.push('The deck must contain at least one card. Each card needs a ## front and a ### back.');
+    }
     return { cards, glossary, errors };
   }
 

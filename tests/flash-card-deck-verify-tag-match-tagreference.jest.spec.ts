@@ -451,10 +451,20 @@ Non-empty content here.`;
     expect(result).toHaveLength(0);
   });
 
-  it('accepts //// without ####', () => {
-    const input = `//// extra`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
+  describe('a glossary with no cards', () => {
+    const input = `//// math
+about math`;
+    const messages = ['The deck must contain at least one card. Each card needs a ## front and a ### back.'];
+
+    it('reports that the deck has no cards', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
   it('accepts a //// tag with no description and stores an empty description', () => {
