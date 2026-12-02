@@ -118,7 +118,7 @@ describe('FlashCardDeckMerge.merge', () => {
       tags: [],
       notableCards: [],
     }),
-  ], { pets: 'should lose', leaf: 'green' });
+  ], { pets: 'garden notes', leaf: 'green' });
 
   it('concatenates the worked example in file order and renumbers from 1', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('  Biology  ', '  notes  ', [animals, plants]);
@@ -128,7 +128,7 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(deck?.deckInfo).toBe('notes');
     expect(deck?.settings).toEqual({});
     expect(deck?.tags).toEqual({
-      pets: 'about pets',
+      pets: 'about pets\n\ngarden notes',
       leaf: 'green',
       animals: 'animals.json',
       plants: 'plants.json',
@@ -329,6 +329,20 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(errors).toEqual([]);
     expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1]);
     expect(deck?.cards[0].notableCards).toEqual([1]);
+  });
+
+  it('joins duplicate tag notes with a blank line, first file first', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [card({ cardNumber: 1 })], { pets: 'about pets', size: '   ' }),
+      source('plants.json', [card({ cardNumber: 1 })], { pets: 'garden notes', leaf: 'green', size: 'large' }),
+      source('fungi.json', [card({ cardNumber: 1 })], { pets: 'about pets', size: '' }),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.tags.pets).toBe('about pets\n\ngarden notes\n\nabout pets');
+    expect(deck?.tags.size).toBe('large');
+    expect(deck?.tags.leaf).toBe('green');
+    expect(Object.keys(deck?.tags ?? {})).toEqual(['pets', 'size', 'leaf', 'animals', 'plants', 'fungi']);
   });
 
   it('does not repeat a file tag the card already has, and appends a new one', () => {

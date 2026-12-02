@@ -83,7 +83,11 @@ export class FlashCardDeckMerge {
     for (const source of sources) {
       for (const [key, value] of Object.entries(source.deck.tags ?? {})) {
         if (!Object.prototype.hasOwnProperty.call(tags, key)) {
-          tags[key] = value;
+          tags[key] = typeof value === 'string' ? value.trim() : value;
+          continue;
+        }
+        if (typeof tags[key] === 'string' && typeof value === 'string') {
+          tags[key] = this.mergeTagNote(tags[key], value);
         }
       }
     }
@@ -111,6 +115,23 @@ export class FlashCardDeckMerge {
       tags,
       cards,
     }, []];
+  }
+
+  /**
+   * Joins two //// descriptions for the same tag.
+   * The earlier file's text stays first. A blank line separates them.
+   * An empty description adds nothing.
+   */
+  private static mergeTagNote(existing: string, incoming: string): string {
+    const next = incoming.trim();
+    if (!next) {
+      return existing;
+    }
+    const previous = existing.trim();
+    if (!previous) {
+      return next;
+    }
+    return `${previous}\n\n${next}`;
   }
 
   private static placeCard(
