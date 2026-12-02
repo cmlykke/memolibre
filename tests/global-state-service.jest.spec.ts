@@ -3,6 +3,11 @@ jest.mock('@angular/core', () => ({
 }));
 
 import { GlobalStateService } from '../src/app/angular/shared/services/global-state-service';
+import { FlashCard } from '../src/app/angular/core/services/models/flashcard';
+import { FlashCardDeck } from '../src/app/angular/core/services/models/flashcarddeck';
+import { DeckMergeSource } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-merge';
+import { FlashCardDeckPracticeSettings } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-practice-settings';
+import { FlashCardDeckAppSettings } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-app-settings';
 
 const minimalContent = '## Front one\n### Back one\n\n## Front two\n### Back two';
 
@@ -75,5 +80,95 @@ describe('GlobalStateService.createNewDeckState', () => {
       'Line 4: Duplicate ## content\nLine 5: Duplicate ### content',
     );
     expect(service.getState().practiceSession.deck).toBeNull();
+  });
+});
+
+function mergeCard(cardNumber: number, frontSide: string): FlashCard {
+  return {
+    cardNumber,
+    cardName: '',
+    frontSide,
+    backSide: 'back',
+    primaryInfo: '',
+    secondaryInfo: '',
+    notableCards: [],
+    dateOfLastReview: '2000-12-31',
+    repetitionValue: 1,
+    repetitionHistory: [0, 0, 0, 0, 0],
+    tags: [],
+  };
+}
+
+function mergeSource(fileName: string, fronts: string[]): DeckMergeSource {
+  const deck: FlashCardDeck = {
+    deckName: 'old name',
+    deckInfo: 'old info',
+    settings: {
+      'practice-settings': { skipBackSide: 'true' },
+      practiceHistory: { undoStack: 'keep-me', redoStack: 'keep-me' },
+    },
+    tags: {},
+    cards: fronts.map((frontSide, index) => mergeCard(index + 1, frontSide)),
+  };
+  return { fileName, deck };
+}
+
+describe('GlobalStateService.mergeDecksState', () => {
+  let service: GlobalStateService;
+  const animals = mergeSource('animals.json', ['cat', 'dog']);
+  const plants = mergeSource('plants.json', ['oak']);
+
+  beforeEach(() => {
+    service = new GlobalStateService();
+  });
+
+  it('stores two files under the form name with new numbers and file tags', () => {
+    const result = service.mergeDecksState('Biology', 'notes', [animals, plants]);
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: true, value: 'Merged 2 files, 3 cards.' });
+    expect(deck?.deckName).toBe('Biology');
+    expect(deck?.cards.map(card => card.cardNumber)).toEqual([1, 2, 3]);
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['cat', 'dog', 'oak']);
+    expect(deck?.cards.map(card => card.tags)).toEqual([
+      ['animals'],
+      ['animals'],
+      ['plants'],
+    ]);
+  });
+
+  it('stores default settings and drops the source practice history', () => {
+    service.mergeDecksState('Biology', '', [animals, plants]);
+    const deck = service.getFlashCardDeck();
+
+    expect(deck?.settings['practice-settings']).toEqual(FlashCardDeckPracticeSettings.defaultSettings());
+    expect(deck?.settings['app-settings']).toEqual(FlashCardDeckAppSettings.defaultSettings());
+    expect(deck?.settings['practiceHistory']).toEqual({ undoStack: '', redoStack: '' });
+    expect(service.getState().practiceHistory).toEqual({ undoStack: '', redoStack: '' });
+  });
+
+  it('leaves the previous deck in place when the name is missing', () => {
+    service.createNewDeckState(minimalContent, 'My Deck', '');
+
+    const result = service.mergeDecksState('   ', 'notes', [animals, plants]);
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: false, error: 'Deck name is required.' });
+    expect(deck?.deckName).toBe('My Deck');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
+  });
+
+  it('leaves the previous deck in place when file titles clash', () => {
+    service.createNewDeckState(minimalContent, 'My Deck', '');
+
+    const result = service.mergeDecksState('Biology', '', [
+      mergeSource('A B.json', ['one']),
+      mergeSource('AB.json', ['two']),
+    ]);
+    const deck = service.getFlashCardDeck();
+
+    expect(result.ok).toBe(false);
+    expect(deck?.deckName).toBe('My Deck');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
   });
 });

@@ -12,6 +12,7 @@ import { Result } from '../../core/services/models/result';
 import { FlashCardDeckSearchSettings } from '../../core/services/flash-card-deck-state-management/flash-card-deck-search-settings';
 import { FlashCardDeckTagSettings } from '../../core/services/flash-card-deck-state-management/flash-card-deck-tag-settings';
 import { FlashCardDeckAddRemoveCard } from '../../core/services/flash-card-deck-state-management/flash-card-deck-add-remove-card';
+import { DeckMergeSource, FlashCardDeckMerge } from '../../core/services/flash-card-deck-state-management/flash-card-deck-merge';
 
 export interface AppState {
   practiceSession: PracticeSessionState;
@@ -321,6 +322,29 @@ export class GlobalStateService {
         };
         this.setFlashCardDeck(deckWithSettings);
         return { ok: true, value: 'Deck created successfully' };
+      }
+      return { ok: false, error: result.join('\n') };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred.';
+      return { ok: false, error: `Error: ${errorMessage}` };
+    }
+  }
+
+  mergeDecksState(newDeckName: string,
+                  newDeckInfo: string,
+                  sources: DeckMergeSource[]): Result<string, string> {
+    try {
+      const [newDeck, result] = FlashCardDeckMerge.merge(newDeckName, newDeckInfo, sources);
+      if (newDeck && result.length == 0) {
+        const deckWithSettings = {
+          ...newDeck,
+          settings: {
+            "practice-settings": FlashCardDeckPracticeSettings.defaultSettings(),
+            "app-settings": FlashCardDeckAppSettings.defaultSettings(),
+          },
+        };
+        this.setFlashCardDeck(deckWithSettings);
+        return { ok: true, value: `Merged ${sources.length} files, ${newDeck.cards.length} cards.` };
       }
       return { ok: false, error: result.join('\n') };
     } catch (error) {
