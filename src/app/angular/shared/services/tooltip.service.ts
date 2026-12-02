@@ -81,6 +81,11 @@ export enum TooltipKey {
     "About the geography tag.\n" +
     "//// countries\n" +
     "About the countries tag.",
+  CREATEDECK_MERGESELECT =
+    "Choose one or more deck files in the JSON shape the Load page accepts.\n" +
+    "The order of the files is the order of the cards after a merge.\n" +
+    "Choosing files again replaces this list.\n" +
+    "This button only loads the files. The Merge button builds the deck.",
 
   LOADDATA_TITLE =
     "In this page, you can import flashcard decks from your device " +

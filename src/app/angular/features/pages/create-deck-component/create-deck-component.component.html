@@ -41,8 +41,9 @@
 
   <div class="create-deck-container">
     <div class="button-wrapper">
-      <button class="button" (click)="mergeFileInput.click()">
+      <button class="button" (click)="mergeFileInput.click()" [class.with-tooltip]="showTooltips">
         Select JSON
+        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_MERGESELECT">?</span>
       </button>
       <input
         #mergeFileInput
