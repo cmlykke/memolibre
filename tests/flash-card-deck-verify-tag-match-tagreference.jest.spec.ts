@@ -59,6 +59,30 @@ tag_2`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
       expect(result).toEqual(['Line 4: tag "tag_2" must contain only lowercase alphanumeric characters']);
     });
+
+    it('rejects a non-alphanumeric word on the //// line and does not create a deck', () => {
+      const input = `//// tag-1
+about`;
+      const message = 'Line 1: tag "tag-1" must contain only lowercase alphanumeric characters';
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([message]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual([message]);
+    });
+
+    it('does not treat an uppercase //// word as the line for that tag', () => {
+      const input = `## question
+### answer
+#### math
+
+//// Math
+about math`;
+      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+      expect(result).toEqual([
+        'Line 5: tag "Math" must contain only lowercase alphanumeric characters',
+        'Line 3: tag "math" must have exactly one //// line',
+      ]);
+    });
   });
 
   describe('after the first ////, a line must not start a card section', () => {

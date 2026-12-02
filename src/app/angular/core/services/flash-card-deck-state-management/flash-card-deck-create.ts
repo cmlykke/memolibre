@@ -100,7 +100,9 @@ export class FlashCardDeckCreate {
         closeGloss();
         const rest = line.slice(4).trim();
         const words = rest.length === 0 ? [] : rest.split(/\s+/);
-        gloss = { lineNo, name: words.length === 1 ? words[0] : '', lines: [], validName: words.length === 1 };
+        const name = words.length === 1 ? words[0] : '';
+        const validName = /^[a-z0-9]+$/.test(name);
+        gloss = { lineNo, name: validName ? name : '', lines: [], validName };
         continue;
       }
 
@@ -326,6 +328,10 @@ export class FlashCardDeckCreate {
       const words = rest.length === 0 ? [] : rest.split(/\s+/);
       if (words.length !== 1) {
         errors.push(`Line ${i + 1}: //// line must be followed by exactly one word, the tag`);
+        continue;
+      }
+      if (!/^[a-z0-9]+$/.test(words[0])) {
+        errors.push(`Line ${i + 1}: tag "${words[0]}" must contain only lowercase alphanumeric characters`);
         continue;
       }
       const found = slashLines.get(words[0]) ?? [];
