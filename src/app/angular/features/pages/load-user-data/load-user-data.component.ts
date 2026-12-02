@@ -86,23 +86,31 @@ export class LoadUserDataComponent {
       return;
     }
 
-    // Create GMT date string in format YYYY-MM-DD-HH-MM
+    const fileName = `${this.downloadDatePrefix()}_${flashCardDeck.deckName || 'FlashCardDeck'}.json`;
+    const json = JSON.stringify(flashCardDeck, null, 2);
+    this.downloadFile(json, 'application/json', fileName);
+    this.fileName = `Download successful: ${fileName}`;
+  }
+
+  /** UTC timestamp `YYYY-MM-DD_HH:mm`, used by every download file name. */
+  private downloadDatePrefix(): string {
     const now = new Date();
     const year = now.getUTCFullYear();
     const month = String(now.getUTCMonth() + 1).padStart(2, '0');
     const day = String(now.getUTCDate()).padStart(2, '0');
     const hours = String(now.getUTCHours()).padStart(2, '0');
     const minutes = String(now.getUTCMinutes()).padStart(2, '0');
-    const datePrefix = `${year}-${month}-${day}_${hours}:${minutes}`;
+    return `${year}-${month}-${day}_${hours}:${minutes}`;
+  }
 
-    const json = JSON.stringify(flashCardDeck, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
+  /** Anchor, blob, and object URL for one downloaded file. */
+  private downloadFile(contents: string, mimeType: string, fileName: string): void {
+    const blob = new Blob([contents], { type: mimeType });
     const anchor = document.createElement('a');
     anchor.href = URL.createObjectURL(blob);
-    anchor.download = `${datePrefix}_${flashCardDeck.deckName || 'FlashCardDeck'}.json`;
+    anchor.download = fileName;
     anchor.click();
     URL.revokeObjectURL(anchor.href);
-    this.fileName = `Download successful: ${datePrefix}_${flashCardDeck.deckName || 'FlashCardDeck'}.json`;
   }
 
   protected readonly TooltipKey = TooltipKey;

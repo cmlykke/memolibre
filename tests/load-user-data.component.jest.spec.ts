@@ -106,3 +106,68 @@ describe('LoadUserDataComponent.handleFile', () => {
     expect(service.getFlashCardDeck()).toBeNull();
   });
 });
+
+describe('LoadUserDataComponent.downloadFlashCardDeck', () => {
+  let service: GlobalStateService;
+  let component: LoadUserDataComponent;
+  let createObjectURL: jest.Mock;
+  let anchors: { href: string; download: string; click: jest.Mock }[];
+  let blobs: Blob[];
+  const previousDocument = (globalThis as { document?: Document }).document;
+  const previousCreateObjectURL = URL.createObjectURL;
+  const previousRevokeObjectURL = URL.revokeObjectURL;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-01-02T03:04:59.000Z'));
+    anchors = [];
+    blobs = [];
+    createObjectURL = jest.fn((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:deck';
+    });
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = jest.fn();
+    (globalThis as unknown as { document: { createElement: (tag: string) => unknown } }).document = {
+      createElement: () => {
+        const anchor = { href: '', download: '', click: jest.fn() };
+        anchors.push(anchor);
+        return anchor;
+      },
+    };
+    service = new GlobalStateService();
+    component = new LoadUserDataComponent(service, { navigate: () => undefined } as unknown as Router);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    URL.createObjectURL = previousCreateObjectURL;
+    URL.revokeObjectURL = previousRevokeObjectURL;
+    if (previousDocument === undefined) {
+      delete (globalThis as { document?: Document }).document;
+    } else {
+      globalThis.document = previousDocument;
+    }
+  });
+
+  it('downloads the loaded deck as pretty JSON under a UTC name', async () => {
+    service.setFlashCardDeck(validDeck);
+
+    component.downloadFlashCardDeck();
+
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0].download).toBe('2026-01-02_03:04_Biology.json');
+    expect(await blobs[0].text()).toBe(JSON.stringify(service.getFlashCardDeck(), null, 2));
+    expect(component.fileName).toBe('Download successful: 2026-01-02_03:04_Biology.json');
+  });
+
+  it('does nothing when no deck is loaded', () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    component.downloadFlashCardDeck();
+
+    expect(component.fileName).toBeNull();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
