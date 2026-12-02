@@ -27,17 +27,20 @@ describe('GlobalStateService.createNewDeckState', () => {
     const result = service.createNewDeckState(minimalContent, '', '');
     expect(result.ok).toBe(false);
     expect((result as any).error).toBe('Deck name is required.');
+    expect(service.getState().practiceSession.deck).toBeNull();
   });
 
   it('returns ok:false with "Deck name is required." when name is whitespace', () => {
     const result = service.createNewDeckState(minimalContent, '   ', '');
     expect(result.ok).toBe(false);
     expect((result as any).error).toBe('Deck name is required.');
+    expect(service.getState().practiceSession.deck).toBeNull();
   });
 
   it('returns ok:false with "Please enter deck content." when content is empty', () => {
     const result = service.createNewDeckState('', 'My Deck', '');
     expect(result.ok).toBe(false);
     expect((result as any).error).toBe('Please enter deck content.');
+    expect(service.getState().practiceSession.deck).toBeNull();
   });
 });

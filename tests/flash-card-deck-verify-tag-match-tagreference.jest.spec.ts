@@ -13,21 +13,39 @@ about math`;
       expect(result).toEqual([]);
     });
 
-    it('rejects an uppercase tag on the #### line and reports that line', () => {
+    describe('an uppercase tag on the #### line', () => {
       const input = `## question
 ### answer
 #### Tag`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 3: tag "Tag" must contain only lowercase alphanumeric characters']);
+      const messages = ['Line 3: tag "Tag" must contain only lowercase alphanumeric characters'];
+
+      it('rejects an uppercase tag on the #### line and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('rejects an uppercase tag on the line after #### and reports that line', () => {
+    describe('an uppercase tag on the line after ####', () => {
       const input = `## question
 ### answer
 ####
 BAD`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 4: tag "BAD" must contain only lowercase alphanumeric characters']);
+      const messages = ['Line 4: tag "BAD" must contain only lowercase alphanumeric characters'];
+
+      it('rejects an uppercase tag on the line after #### and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
   });
 
@@ -43,45 +61,78 @@ about a1`;
       expect(result).toEqual([]);
     });
 
-    it('rejects a non-alphanumeric tag on the #### line and reports that line', () => {
+    describe('a non-alphanumeric tag on the #### line', () => {
       const input = `## question
 ### answer
 #### tag-2`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 3: tag "tag-2" must contain only lowercase alphanumeric characters']);
+      const messages = ['Line 3: tag "tag-2" must contain only lowercase alphanumeric characters'];
+
+      it('rejects a non-alphanumeric tag on the #### line and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('rejects a non-alphanumeric tag on the line after #### and reports that line', () => {
+    describe('a non-alphanumeric tag on the line after ####', () => {
       const input = `## question
 ### answer
 ####
 tag_2`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 4: tag "tag_2" must contain only lowercase alphanumeric characters']);
+      const messages = ['Line 4: tag "tag_2" must contain only lowercase alphanumeric characters'];
+
+      it('rejects a non-alphanumeric tag on the line after #### and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('rejects a non-alphanumeric word on the //// line and does not create a deck', () => {
+    describe('a non-alphanumeric word on the //// line', () => {
       const input = `//// tag-1
 about`;
-      const message = 'Line 1: tag "tag-1" must contain only lowercase alphanumeric characters';
-      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([message]);
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual([message]);
+      const messages = ['Line 1: tag "tag-1" must contain only lowercase alphanumeric characters'];
+
+      it('rejects a non-alphanumeric word on the //// line and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('does not treat an uppercase //// word as the line for that tag', () => {
+    describe('an uppercase //// word', () => {
       const input = `## question
 ### answer
 #### math
 
 //// Math
 about math`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual([
+      const messages = [
         'Line 5: tag "Math" must contain only lowercase alphanumeric characters',
         'Line 3: tag "math" must have exactly one //// line',
-      ]);
+      ];
+
+      it('does not treat an uppercase //// word as the line for that tag', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
   });
 
@@ -128,7 +179,7 @@ a later C# mention`;
       expect(result).toEqual([]);
     });
 
-    it('rejects a line that starts with # after a //// line and reports that line', () => {
+    describe('a line that starts with # after a //// line', () => {
       const input = `## question
 ### answer
 
@@ -136,11 +187,20 @@ a later C# mention`;
 info
 
 # Forbidden hash after slashes`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 7: card section after the glossary']);
+      const messages = ['Line 7: card section after the glossary'];
+
+      it('rejects a line that starts with # after a //// line and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('rejects a later card marker after the glossary', () => {
+    describe('a later card marker after the glossary', () => {
       const input = `## question
 ### answer
 
@@ -149,11 +209,20 @@ description
 
 ## Later
 ### Side`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual([
+      const messages = [
         'Line 7: card section after the glossary',
         'Line 8: card section after the glossary',
-      ]);
+      ];
+
+      it('rejects a later card marker after the glossary', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
   });
 
@@ -169,17 +238,35 @@ chem info`;
       expect(result).toEqual([]);
     });
 
-    it('rejects a //// line with no word after it and reports that line', () => {
+    describe('a //// line with no word after it', () => {
       const input = `////`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 1: //// line must be followed by exactly one word, the tag']);
+      const messages = ['Line 1: //// line must be followed by exactly one word, the tag'];
+
+      it('rejects a //// line with no word after it and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('rejects information written on the //// line and reports that line', () => {
+    describe('information written on the //// line', () => {
       const input = `//// chem info
 more info below`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 1: //// line must be followed by exactly one word, the tag']);
+      const messages = ['Line 1: //// line must be followed by exactly one word, the tag'];
+
+      it('rejects information written on the //// line and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
   });
 
@@ -247,18 +334,27 @@ about chem`;
       expect(result).toEqual([]);
     });
 
-    it('rejects a unique tag that has no //// line and reports the tag line', () => {
+    describe('a unique tag that has no //// line', () => {
       const input = `## question
 ### answer
 #### tag1 tag2
 
 //// tag1
 info about tag1`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 3: tag "tag2" must have exactly one //// line']);
+      const messages = ['Line 3: tag "tag2" must have exactly one //// line'];
+
+      it('rejects a unique tag that has no //// line and reports the tag line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('reports the later #### line when the missing tag is introduced there', () => {
+    describe('a missing tag introduced on a later #### line', () => {
       const input = `## question one
 ### answer one
 #### alpha
@@ -269,26 +365,44 @@ info about tag1`;
 
 //// alpha
 about alpha`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 7: tag "beta" must have exactly one //// line']);
+      const messages = ['Line 7: tag "beta" must have exactly one //// line'];
+
+      it('reports the later #### line when the missing tag is introduced there', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('does not treat a //// line with two tokens as the line for either tag', () => {
+    describe('a //// line with two tokens', () => {
       const input = `## question
 ### answer
 #### tag1 tag2
 
 //// tag1 tag2
 info about both`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual([
+      const messages = [
         'Line 5: //// line must be followed by exactly one word, the tag',
         'Line 3: tag "tag1" must have exactly one //// line',
-        'Line 3: tag "tag2" must have exactly one //// line'
-      ]);
+        'Line 3: tag "tag2" must have exactly one //// line',
+      ];
+
+      it('does not treat a //// line with two tokens as the line for either tag', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('rejects a second //// line for the same tag and reports that line', () => {
+    describe('a second //// line for the same tag', () => {
       const input = `## question
 ### answer
 #### tag1
@@ -298,8 +412,17 @@ first description
 
 //// tag1
 second description`;
-      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-      expect(result).toEqual(['Line 8: duplicate //// line for tag "tag1"']);
+      const messages = ['Line 8: duplicate //// line for tag "tag1"'];
+
+      it('rejects a second //// line for the same tag and reports that line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
   });
 
@@ -357,27 +480,42 @@ Non-empty content here.`;
     expect(deck!.cards[0].tags).toEqual([]);
   });
 
-  it('rejects a repeated tag in one #### section and does not create a deck', () => {
+  describe('a repeated tag in one #### section', () => {
     const input = `## question
 ### answer
 #### math math
 
 //// math`;
-    const message = 'Line 3: duplicate tag "math"';
-    expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([message]);
-    const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-    expect(deck).toBeNull();
-    expect(errors).toEqual([message]);
+    const messages = ['Line 3: duplicate tag "math"'];
+
+    it('rejects a repeated tag in one #### section', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects a repeated tag on a later line of the same #### section', () => {
+  describe('a repeated tag on a later line of the same #### section', () => {
     const input = `## question
 ### answer
 #### math
 math
 
 //// math`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 4: duplicate tag "math"']);
+    const messages = ['Line 4: duplicate tag "math"'];
+
+    it('rejects a repeated tag on a later line of the same #### section', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 });

@@ -25,21 +25,39 @@ Back content2`;
     expect(result).toHaveLength(0);
   });
 
-  it('rejects a card that has no back side', () => {
+  describe('a card that has no back side', () => {
     const input = `## Unique Front1
 Content1`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 1: card must have a non-empty back side (###)']);
+    const messages = ['Line 1: card must have a non-empty back side (###)'];
+
+    it('rejects a card that has no back side', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects a back side that has no front side', () => {
+  describe('a back side that has no front side', () => {
     const input = `### Unique Back1
 Back content1`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 1: back side (###) without a corresponding front side (##)']);
+    const messages = ['Line 1: back side (###) without a corresponding front side (##)'];
+
+    it('rejects a back side that has no front side', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects duplicate ## content', () => {
+  describe('duplicate ## content', () => {
     const input = `## same
 content here
 ### back one
@@ -47,11 +65,20 @@ content here
 ## same
 content here
 ### back two`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 5: Duplicate ## content']);
+    const messages = ['Line 5: Duplicate ## content'];
+
+    it('rejects duplicate ## content', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects duplicate ### content', () => {
+  describe('duplicate ### content', () => {
     const input = `## front one
 ### dup
 backtext
@@ -59,14 +86,32 @@ backtext
 ## front two
 ### dup
 backtext`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 6: Duplicate ### content']);
+    const messages = ['Line 6: Duplicate ### content'];
+
+    it('rejects duplicate ### content', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('treats a front as a duplicate after trimming the ends only', () => {
+  describe('a front that matches after trimming the ends only', () => {
     const input = `## same \n### back one\n\n## same\n### back two`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 4: Duplicate ## content']);
+    const messages = ['Line 4: Duplicate ## content'];
+
+    it('treats a front as a duplicate after trimming the ends only', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
   it('does not treat different case or internal spaces as the same front', () => {
@@ -75,13 +120,22 @@ backtext`;
     expect(result).toEqual([]);
   });
 
-  it('rejects cross duplicate between ## and ###', () => {
+  describe('the same text on a front and a back', () => {
     const input = `## front
 text
 ### front
 text`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Cross duplicate between ## and ###']);
+    const messages = ['Cross duplicate between ## and ###'];
+
+    it('rejects cross duplicate between ## and ###', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
   it('keeps blank lines inside the front instead of starting a new card', () => {

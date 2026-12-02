@@ -69,36 +69,72 @@ Chapter 1 - The machine learning landscape`;
     ]);
   });
 
-  it('rejects a title whose card has a back and no front', () => {
+  describe('a title card that has a back and no front', () => {
     const input = `# Title
 
 ### Back`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 3: missing front side (##)']);
+    const messages = ['Line 3: missing front side (##)'];
+
+    it('rejects a title whose card has a back and no front', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects an optional section that appears before the back', () => {
+  describe('an optional section that appears before the back', () => {
     const input = `## question
 ##### primary
 ### answer`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 2: back side (###) must come before this section']);
+    const messages = ['Line 2: back side (###) must come before this section'];
+
+    it('rejects an optional section that appears before the back', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects a second ### because that back has no front', () => {
+  describe('a second ### whose back has no front', () => {
     const input = `## a question
 ### a backside
 ### another backside`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 3: back side (###) without a corresponding front side (##)']);
+    const messages = ['Line 3: back side (###) without a corresponding front side (##)'];
+
+    it('rejects a second ### because that back has no front', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
-  it('rejects a line that starts with 7 or more hashes', () => {
+  describe('a line that starts with 7 or more hashes', () => {
     const input = `## Front1
 ### Back1
 ####### Too many`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 3: hash len not 1-6']);
+    const messages = ['Line 3: hash len not 1-6'];
+
+    it('rejects a line that starts with 7 or more hashes', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
   });
 
   it('treats hashes after a leading space as section text', () => {

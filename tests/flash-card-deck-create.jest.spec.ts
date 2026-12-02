@@ -92,31 +92,47 @@ chem info`;
       });
     });
 
-    it('does not create a deck when a front and a back are repeated', () => {
+    describe('a repeated front and a repeated back', () => {
       const dupContent = `## Dup Front
 ### Dup Back
 
 ## Dup Front
 ### Dup Back`;
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual([
+      const messages = [
         'Line 4: Duplicate ## content',
         'Line 5: Duplicate ### content',
-      ]);
+      ];
+
+      it('reports the duplicate lines', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(dupContent)).toEqual(messages);
+      });
+
+      it('does not create a deck when a front and a back are repeated', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
-    it('duplicate error message names the later front line in a three-card deck', () => {
+    describe('a duplicate front on the third card', () => {
       const dupContent =
         '## Dup Front\n### Dup Back\n\n' +
         '## Other Front\n### Other Back\n\n' +
         '## Dup Front\n### Dup Back';
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual([
+      const messages = [
         'Line 7: Duplicate ## content',
         'Line 8: Duplicate ### content',
-      ]);
+      ];
+
+      it('reports the later front line', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(dupContent)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
     it('handles empty content', () => {
@@ -126,12 +142,19 @@ chem info`;
       expect(Object.keys(deck!.tags)).toEqual([]);
     });
 
-    it('returns verify errors for invalid content', () => {
+    describe('a repeated front with different backs', () => {
       const invalidContent = `## Same Front\n### Back1\n\n## Same Front\n### Back2`;
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(invalidContent, 'name');
-      expect(deck).toBeNull();
-      expect(errors.length).toBeGreaterThan(0);
-      expect(errors.some(e => e.includes('Duplicate'))).toBe(true);
+      const messages = ['Line 4: Duplicate ## content'];
+
+      it('reports the duplicate front', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(invalidContent)).toEqual(messages);
+      });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(invalidContent, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
 
     const deckWithSlashSections = `## Front1\n### Back1\n#### geron1\n\n## Front2\n### Back2\n#### geron2\n\n//// geron1\nChapter 1 description\n\n//// geron2\nChapter 2 line one\nChapter 2 line two`;
@@ -346,11 +369,19 @@ chem info`;
       expect(deck!.tags.sometag).toBe('this is information about some tag');
     });
 
-    it('does not create a deck when a card has two backs', () => {
+    describe('a card with two backs', () => {
       const content = '## a question\n### a backside\n### another backside';
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(['Line 3: back side (###) without a corresponding front side (##)']);
+      const messages = ['Line 3: back side (###) without a corresponding front side (##)'];
+
+      it('reports the second back', () => {
+        expect(FlashCardDeckCreate.verifyNewDeckContent(content)).toEqual(messages);
+      });
+
+      it('does not create a deck when a card has two backs', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
     });
   });
 });
