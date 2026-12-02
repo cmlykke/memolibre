@@ -204,6 +204,7 @@ export class FlashCardDeckCreate {
     const anyNumber = cardNumbers.some(source => source.text !== null);
     if (anyNumber) {
       const used = new Map<number, number>();
+      let highest: { value: number; line: number } | null = null;
       for (let n = 0; n < cards.length; n++) {
         const source = cardNumbers[n];
         if (source.text === null) {
@@ -220,7 +221,13 @@ export class FlashCardDeckCreate {
           errors.push(`Line ${source.line}: card number ${parsed} is already used on line ${earlier}.`);
           continue;
         }
+        if (highest !== null && parsed < highest.value) {
+          errors.push(`Line ${source.line}: card number ${parsed} is out of order after line ${highest.line}.`);
+          used.set(parsed, source.line);
+          continue;
+        }
         used.set(parsed, source.line);
+        highest = { value: parsed, line: source.line };
         cards[n].cardNumber = parsed;
       }
     }

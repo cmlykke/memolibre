@@ -295,6 +295,58 @@ Back content1`;
     });
   });
 
+  describe('card numbers declared in order', () => {
+    const input = `## Front one
+### Back one
+#######
+1
+
+## Front two
+### Back two
+#######
+2
+
+## Front three
+### Back three
+#######
+3`;
+
+    it('accepts 1 then 2 then 3', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(errors).toEqual([]);
+      expect(deck!.cards.map(card => card.cardNumber)).toEqual([1, 2, 3]);
+    });
+  });
+
+  describe('a later card number that is lower than an earlier one', () => {
+    const input = `## Front one
+### Back one
+#######
+2
+
+## Front two
+### Back two
+#######
+3
+
+## Front three
+### Back three
+#######
+1`;
+    const messages = ['Line 13: card number 1 is out of order after line 8.'];
+
+    it('rejects the third card claiming number 1', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
   describe('one card numbered and one not', () => {
     const input = `## Front one
 ### Back one
