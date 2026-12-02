@@ -313,14 +313,7 @@ export class GlobalStateService {
         newDeckInfo);
 
       if (newDeck && result.length == 0) {
-        const deckWithSettings = {
-          ...newDeck,
-          settings: {
-            "practice-settings": FlashCardDeckPracticeSettings.defaultSettings(),
-            "app-settings": FlashCardDeckAppSettings.defaultSettings(),
-          },
-        };
-        this.setFlashCardDeck(deckWithSettings);
+        this.storeCreatedDeck(newDeck);
         return { ok: true, value: 'Deck created successfully' };
       }
       return { ok: false, error: result.join('\n') };
@@ -336,14 +329,7 @@ export class GlobalStateService {
     try {
       const [newDeck, result] = FlashCardDeckMerge.merge(newDeckName, newDeckInfo, sources);
       if (newDeck && result.length == 0) {
-        const deckWithSettings = {
-          ...newDeck,
-          settings: {
-            "practice-settings": FlashCardDeckPracticeSettings.defaultSettings(),
-            "app-settings": FlashCardDeckAppSettings.defaultSettings(),
-          },
-        };
-        this.setFlashCardDeck(deckWithSettings);
+        this.storeCreatedDeck(newDeck);
         return { ok: true, value: `Merged ${sources.length} files, ${newDeck.cards.length} cards.` };
       }
       return { ok: false, error: result.join('\n') };
@@ -351,6 +337,16 @@ export class GlobalStateService {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred.';
       return { ok: false, error: `Error: ${errorMessage}` };
     }
+  }
+
+  private storeCreatedDeck(deck: FlashCardDeck): void {
+    this.setFlashCardDeck({
+      ...deck,
+      settings: {
+        "practice-settings": FlashCardDeckPracticeSettings.defaultSettings(),
+        "app-settings": FlashCardDeckAppSettings.defaultSettings(),
+      },
+    });
   }
 
   public updateCard(updatedCard: FlashCard): void {
