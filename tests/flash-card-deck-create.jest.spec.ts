@@ -32,6 +32,21 @@ describe('FlashCardDeckCreate', () => {
       expect(errors).toEqual(['Deck name is required.']);
     });
 
+    it('returns no deck when content is empty', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent('')).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck('', 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(['Please enter deck content.']);
+    });
+
+    it('returns no deck when content is whitespace', () => {
+      const content = '  \n\t';
+      expect(FlashCardDeckCreate.verifyNewDeckContent(content)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(['Please enter deck content.']);
+    });
+
     it('creates deck from minimal valid content', () => {
       const deckName = 'Test Deck';
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(minimalDeck, deckName);
@@ -95,94 +110,6 @@ chem info`;
         math: 'math info',
         physics: 'physics info',
         chem: 'chem info'
-      });
-    });
-
-    describe('a repeated front and a repeated back', () => {
-      const dupContent = `## Dup Front
-### Dup Back
-
-## Dup Front
-### Dup Back`;
-      const messages = [
-        'Line 4: Duplicate ## content',
-        'Line 5: Duplicate ### content',
-      ];
-
-      it('reports the duplicate lines', () => {
-        expect(FlashCardDeckCreate.verifyNewDeckContent(dupContent)).toEqual(messages);
-      });
-
-      it('does not create a deck when a front and a back are repeated', () => {
-        const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-        expect(deck).toBeNull();
-        expect(errors).toEqual(messages);
-      });
-    });
-
-    describe('a duplicate front on the third card', () => {
-      const dupContent =
-        '## Dup Front\n### Dup Back\n\n' +
-        '## Other Front\n### Other Back\n\n' +
-        '## Dup Front\n### Dup Back';
-      const messages = [
-        'Line 7: Duplicate ## content',
-        'Line 8: Duplicate ### content',
-      ];
-
-      it('reports the later front line', () => {
-        expect(FlashCardDeckCreate.verifyNewDeckContent(dupContent)).toEqual(messages);
-      });
-
-      it('does not create a deck', () => {
-        const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
-        expect(deck).toBeNull();
-        expect(errors).toEqual(messages);
-      });
-    });
-
-    it('returns no deck when content is empty', () => {
-      expect(FlashCardDeckCreate.verifyNewDeckContent('')).toEqual([]);
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck('', 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(['Please enter deck content.']);
-    });
-
-    describe('plain text with no cards', () => {
-      const input = 'hello there';
-      const messages = ['Line 1: text before the first section'];
-
-      it('reports the line before the first section', () => {
-        expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
-      });
-
-      it('does not create a deck', () => {
-        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-        expect(deck).toBeNull();
-        expect(errors).toEqual(messages);
-      });
-    });
-
-    it('returns no deck when content is whitespace', () => {
-      const content = '  \n\t';
-      expect(FlashCardDeckCreate.verifyNewDeckContent(content)).toEqual([]);
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(['Please enter deck content.']);
-    });
-
-    describe('a repeated front with different backs', () => {
-      const invalidContent = `## Same Front\n### Back1\n\n## Same Front\n### Back2`;
-      const messages = ['Line 4: Duplicate ## content'];
-
-      it('reports the duplicate front', () => {
-        expect(FlashCardDeckCreate.verifyNewDeckContent(invalidContent)).toEqual(messages);
-      });
-
-      it('does not create a deck', () => {
-        const [deck, errors] = FlashCardDeckCreate.createNewDeck(invalidContent, 'name');
-        expect(deck).toBeNull();
-        expect(errors).toEqual(messages);
       });
     });
 
@@ -396,21 +323,6 @@ chem info`;
       );
       expect(deck!.cards[0].tags).toEqual(['sometag']);
       expect(deck!.tags.sometag).toBe('this is information about some tag');
-    });
-
-    describe('a card with two backs', () => {
-      const content = '## a question\n### a backside\n### another backside';
-      const messages = ['Line 3: back side (###) without a corresponding front side (##)'];
-
-      it('reports the second back', () => {
-        expect(FlashCardDeckCreate.verifyNewDeckContent(content)).toEqual(messages);
-      });
-
-      it('does not create a deck when a card has two backs', () => {
-        const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
-        expect(deck).toBeNull();
-        expect(errors).toEqual(messages);
-      });
     });
   });
 });

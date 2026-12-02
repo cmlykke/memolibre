@@ -136,6 +136,45 @@ about math`;
     });
   });
 
+  describe('a repeated tag in one #### section', () => {
+    const input = `## question
+### answer
+#### math math
+
+//// math`;
+    const messages = ['Line 3: duplicate tag "math"'];
+
+    it('rejects a repeated tag in one #### section', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a repeated tag on a later line of the same #### section', () => {
+    const input = `## question
+### answer
+#### math
+math
+
+//// math`;
+    const messages = ['Line 4: duplicate tag "math"'];
+
+    it('rejects a repeated tag on a later line of the same #### section', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
   describe('after the first ////, a line must not start a card section', () => {
     it('accepts a glossary whose lines contain no # character', () => {
       const input = `## question
@@ -175,6 +214,16 @@ the language`;
 see section #2
 
 a later C# mention`;
+      const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+      expect(result).toEqual([]);
+    });
+
+    it('stops cards at ////', () => {
+      const input = `## before
+### back
+
+//// stop
+glossary text`;
       const result = FlashCardDeckCreate.verifyNewDeckContent(input);
       expect(result).toEqual([]);
     });
@@ -489,47 +538,6 @@ gamma`;
     });
   });
 
-  it('accepts matching #### tags and //// references with content', () => {
-    const input = `## question
-### answer
-#### science math
-
-//// science
-Content after science
-
-//// math
-Content after math`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
-  });
-
-  it('accepts tags with content after //// refs', () => {
-    const input = `## question
-### answer
-#### tag1
-
-//// tag1
-Non-empty content here.`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toHaveLength(0);
-  });
-
-  describe('a glossary with no cards', () => {
-    const input = `//// math
-about math`;
-    const messages = ['The deck must contain at least one card. Each card needs a ## front and a ### back.'];
-
-    it('reports that the deck has no cards', () => {
-      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
-    });
-
-    it('does not create a deck', () => {
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(messages);
-    });
-  });
-
   it('accepts a //// tag with no description and stores an empty description', () => {
     const input = `## question
 ### answer
@@ -553,35 +561,12 @@ about math`;
     expect(deck!.cards[0].tags).toEqual([]);
   });
 
-  describe('a repeated tag in one #### section', () => {
-    const input = `## question
-### answer
-#### math math
+  describe('a glossary with no cards', () => {
+    const input = `//// math
+about math`;
+    const messages = ['The deck must contain at least one card. Each card needs a ## front and a ### back.'];
 
-//// math`;
-    const messages = ['Line 3: duplicate tag "math"'];
-
-    it('rejects a repeated tag in one #### section', () => {
-      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
-    });
-
-    it('does not create a deck', () => {
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(messages);
-    });
-  });
-
-  describe('a repeated tag on a later line of the same #### section', () => {
-    const input = `## question
-### answer
-#### math
-math
-
-//// math`;
-    const messages = ['Line 4: duplicate tag "math"'];
-
-    it('rejects a repeated tag on a later line of the same #### section', () => {
+    it('reports that the deck has no cards', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
     });
 

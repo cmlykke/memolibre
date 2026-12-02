@@ -25,41 +25,6 @@ Back content2`;
     expect(result).toHaveLength(0);
   });
 
-  describe('a card that has no back side', () => {
-    const input = `## Unique Front1
-Content1`;
-    const messages = ['Line 1: card must have a non-empty back side (###)'];
-
-    it('rejects a card that has no back side', () => {
-      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
-    });
-
-    it('does not create a deck', () => {
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(messages);
-    });
-  });
-
-  describe('a back side that has no front side', () => {
-    const input = `### Unique Back1
-Back content1`;
-    const messages = [
-      'Line 1: back side (###) without a corresponding front side (##)',
-      'Line 2: text before the first section',
-    ];
-
-    it('rejects a back side that has no front side', () => {
-      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
-    });
-
-    it('does not create a deck', () => {
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(messages);
-    });
-  });
-
   describe('duplicate ## content', () => {
     const input = `## same
 content here
@@ -102,6 +67,49 @@ backtext`;
     });
   });
 
+  describe('a repeated front and a repeated back', () => {
+    const dupContent = `## Dup Front
+### Dup Back
+
+## Dup Front
+### Dup Back`;
+    const messages = [
+      'Line 4: Duplicate ## content',
+      'Line 5: Duplicate ### content',
+    ];
+
+    it('reports the duplicate lines', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(dupContent)).toEqual(messages);
+    });
+
+    it('does not create a deck when a front and a back are repeated', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a duplicate front on the third card', () => {
+    const dupContent =
+      '## Dup Front\n### Dup Back\n\n' +
+      '## Other Front\n### Other Back\n\n' +
+      '## Dup Front\n### Dup Back';
+    const messages = [
+      'Line 7: Duplicate ## content',
+      'Line 8: Duplicate ### content',
+    ];
+
+    it('reports the later front line', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(dupContent)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(dupContent, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
   describe('a front that matches after trimming the ends only', () => {
     const input = `## same \n### back one\n\n## same\n### back two`;
     const messages = ['Line 4: Duplicate ## content'];
@@ -134,12 +142,12 @@ text`;
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
     });
 
-      it('does not create a deck', () => {
-        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-        expect(deck).toBeNull();
-        expect(errors).toEqual(messages);
-      });
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
     });
+  });
 
   describe('two backs that each match a front', () => {
     const input = `## one
@@ -161,28 +169,5 @@ text`;
       expect(deck).toBeNull();
       expect(errors).toEqual(messages);
     });
-  });
-
-  it('keeps blank lines inside the front instead of starting a new card', () => {
-    const input = `## empty
-
-
-### back`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual([]);
-    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
-    expect(deck!.cards).toHaveLength(1);
-    expect(deck!.cards[0].frontSide).toBe('empty');
-    expect(deck!.cards[0].backSide).toBe('back');
-  });
-
-  it('stops cards at ////', () => {
-    const input = `## before
-### back
-
-//// stop
-glossary text`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import { FlashCardDeckCreate } from '../src/app/angular/core/services/flash-card
 
 describe('FlashCardDeckCreate.verifyNewDeckContent — hashtag order in blocks', () => {
 
-  it('test longet section of # tags', () => {
+  it('accepts a full sample file', () => {
     const input = `
 ## What is machine learning
 ### [Machine learning is the] field of study that gives computers the ability to learn without being explicitly programmed.
@@ -19,28 +19,6 @@ Chapter 1 - The machine learning landscape`;
     expect(result).toHaveLength(0);
   });
 
-  describe('text before the first section', () => {
-    const input = `Remember to review
-and this too
-
-## front
-### back`;
-    const messages = [
-      'Line 1: text before the first section',
-      'Line 2: text before the first section',
-    ];
-
-    it('reports each non-blank line', () => {
-      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
-    });
-
-    it('does not create a deck', () => {
-      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
-      expect(deck).toBeNull();
-      expect(errors).toEqual(messages);
-    });
-  });
-
   it('keeps a blank line inside one card', () => {
     const input = `## Front
 
@@ -52,6 +30,19 @@ and this too
     expect(deck!.cards).toHaveLength(1);
     expect(deck!.cards[0].frontSide).toBe('Front');
     expect(deck!.cards[0].backSide).toBe('Back');
+  });
+
+  it('keeps blank lines inside the front instead of starting a new card', () => {
+    const input = `## empty
+
+
+### back`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual([]);
+    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(deck!.cards).toHaveLength(1);
+    expect(deck!.cards[0].frontSide).toBe('empty');
+    expect(deck!.cards[0].backSide).toBe('back');
   });
 
   it('accepts title (#) before front (##) with blank lines inside the card', () => {
@@ -91,6 +82,53 @@ and this too
     ]);
   });
 
+  it('treats hashes after a leading space as section text', () => {
+    const input = `## Front
+### Back
+ ####### not a marker`;
+    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
+    expect(result).toEqual([]);
+    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(deck!.cards[0].backSide).toBe('Back\n ####### not a marker');
+  });
+
+  describe('text before the first section', () => {
+    const input = `Remember to review
+and this too
+
+## front
+### back`;
+    const messages = [
+      'Line 1: text before the first section',
+      'Line 2: text before the first section',
+    ];
+
+    it('reports each non-blank line', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('plain text with no cards', () => {
+    const input = 'hello there';
+    const messages = ['Line 1: text before the first section'];
+
+    it('reports the line before the first section', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
   describe('a title card that has a back and no front', () => {
     const input = `# Title
 
@@ -98,6 +136,41 @@ and this too
     const messages = ['Line 3: missing front side (##)'];
 
     it('rejects a title whose card has a back and no front', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a card that has no back side', () => {
+    const input = `## Unique Front1
+Content1`;
+    const messages = ['Line 1: card must have a non-empty back side (###)'];
+
+    it('rejects a card that has no back side', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+    it('does not create a deck', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(messages);
+    });
+  });
+
+  describe('a back side that has no front side', () => {
+    const input = `### Unique Back1
+Back content1`;
+    const messages = [
+      'Line 1: back side (###) without a corresponding front side (##)',
+      'Line 2: text before the first section',
+    ];
+
+    it('rejects a back side that has no front side', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
     });
 
@@ -157,15 +230,5 @@ and this too
       expect(deck).toBeNull();
       expect(errors).toEqual(messages);
     });
-  });
-
-  it('treats hashes after a leading space as section text', () => {
-    const input = `## Front
-### Back
- ####### not a marker`;
-    const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual([]);
-    const [deck] = FlashCardDeckCreate.createNewDeck(input, 'name');
-    expect(deck!.cards[0].backSide).toBe('Back\n ####### not a marker');
   });
 });
