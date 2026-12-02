@@ -10,6 +10,9 @@
       Download JSON
       <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.LOADDATA_DOWNLOADBUTTON">?</span>
     </button>
+    <button class="button" (click)="downloadTextDeck()" [class.with-tooltip]="showTooltips">
+      Download TXT
+    </button>
     <input
       #fileInput
       type="file"

@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FlashCardDeckJson } from '../../../core/services/flash-card-deck-state-management/flash-card-deck-json';
+import { FlashCardDeckTxt } from '../../../core/services/flash-card-deck-state-management/flash-card-deck-txt';
 import { GlobalStateService } from '../../../shared/services/global-state-service';
 import { TooltipDirective } from '../../../shared/directives/tooltip.directive';
 import {TooltipKey} from '../../../shared/services/tooltip.service';
@@ -89,6 +90,24 @@ export class LoadUserDataComponent {
     const fileName = `${this.downloadDatePrefix()}_${flashCardDeck.deckName || 'FlashCardDeck'}.json`;
     const json = JSON.stringify(flashCardDeck, null, 2);
     this.downloadFile(json, 'application/json', fileName);
+    this.fileName = `Download successful: ${fileName}`;
+  }
+
+  downloadTextDeck(): void {
+    const flashCardDeck = this.globalStateService.getFlashCardDeck();
+    if (!flashCardDeck) {
+      console.error('No FlashCardDeck available to download.');
+      return;
+    }
+
+    const [text, errors] = FlashCardDeckTxt.write(flashCardDeck);
+    if (!text) {
+      this.fileName = errors.join('\n');
+      return;
+    }
+
+    const fileName = `${this.downloadDatePrefix()}_${flashCardDeck.deckName || 'FlashCardDeck'}.txt`;
+    this.downloadFile(text, 'text/plain', fileName);
     this.fileName = `Download successful: ${fileName}`;
   }
 

@@ -22,6 +22,9 @@ jest.mock('@angular/router', () => ({
 }));
 
 import { LoadUserDataComponent } from '../src/app/angular/features/pages/load-user-data/load-user-data.component';
+import { FlashCardDeckCreate } from '../src/app/angular/core/services/flash-card-deck-state-management/flash-card-deck-create';
+import { FlashCard } from '../src/app/angular/core/services/models/flashcard';
+import { FlashCardDeck } from '../src/app/angular/core/services/models/flashcarddeck';
 import { GlobalStateService } from '../src/app/angular/shared/services/global-state-service';
 import { Router } from '@angular/router';
 
@@ -170,4 +173,71 @@ describe('LoadUserDataComponent.downloadFlashCardDeck', () => {
     expect(createObjectURL).not.toHaveBeenCalled();
     error.mockRestore();
   });
+
+  it('downloads text that Create Deck reads back', async () => {
+    service.setFlashCardDeck(numberedDeck);
+
+    component.downloadTextDeck();
+
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0].download).toBe('2026-01-02_03:04_Biology.txt');
+    expect(blobs[0].type).toBe('text/plain');
+    expect(component.fileName).toBe('Download successful: 2026-01-02_03:04_Biology.txt');
+    expect(component.fileName!.endsWith('.txt')).toBe(true);
+
+    const [again, errors] = FlashCardDeckCreate.createNewDeck(await blobs[0].text(), 'Biology');
+    expect(errors).toEqual([]);
+    expect(again!.cards.map(card => card.cardNumber)).toEqual([4, 9]);
+    expect(again!.cards[0].notableCards).toEqual([4, 9]);
+    expect(again!.cards[0].frontSide).toBe('front four');
+    expect(again!.cards[0].backSide).toBe('back four');
+    expect(again!.cards[1].frontSide).toBe('front nine');
+    expect(again!.cards[1].backSide).toBe('back nine');
+  });
+
+  it('explains a deck with no cards and does not download', () => {
+    service.setFlashCardDeck(validDeck);
+
+    component.downloadTextDeck();
+
+    expect(component.fileName).toBe('The deck has no cards. Text for Create Deck needs at least one.');
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when no deck is loaded for text', () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    component.downloadTextDeck();
+
+    expect(component.fileName).toBeNull();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
 });
+
+function textCard(cardNumber: number, frontSide: string, backSide: string, notableCards: number[]): FlashCard {
+  return {
+    cardNumber,
+    cardName: '',
+    frontSide,
+    backSide,
+    primaryInfo: '',
+    secondaryInfo: '',
+    notableCards,
+    dateOfLastReview: '2000-12-31',
+    repetitionValue: 0,
+    repetitionHistory: [0, 0, 0, 0, 0],
+    tags: [],
+  };
+}
+
+const numberedDeck: FlashCardDeck = {
+  deckName: 'Biology',
+  deckInfo: 'notes',
+  settings: {},
+  tags: {},
+  cards: [
+    textCard(4, 'front four', 'back four', [4, 9]),
+    textCard(9, 'front nine', 'back nine', []),
+  ],
+};
