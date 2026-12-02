@@ -68,8 +68,6 @@ export class FlashCardDeckCreate {
     let skipSection = false;
     let inGlossary = false;
     let gloss: { lineNo: number; name: string; lines: string[]; validName: boolean } | null = null;
-    let cardNumber = 1;
-
     const closeCard = () => {
       if (!card) return;
       this.finishSection(card);
@@ -85,7 +83,7 @@ export class FlashCardDeckCreate {
         sectionLines.push({ front: card.frontLine, back: card.backLine });
         cardNumbers.push({ text: card.numberText, line: card.numberLine });
         notableLists.push({ text: card.notableText, line: card.notableLine });
-        cards.push(this.toFlashCard(card, cardNumber++));
+        cards.push(this.toFlashCard(card, 0));
       }
       card = null;
       skipSection = false;
@@ -201,41 +199,7 @@ export class FlashCardDeckCreate {
     closeCard();
     closeGloss();
 
-    const anyNumber = cardNumbers.some(source => source.text !== null);
-    let numbersOk = true;
-    if (anyNumber) {
-      const used = new Map<number, number>();
-      let highest: { value: number; line: number } | null = null;
-      for (let n = 0; n < cards.length; n++) {
-        const source = cardNumbers[n];
-        if (source.text === null) {
-          numbersOk = false;
-          errors.push(`Line ${sectionLines[n].front}: every card needs a number (#######) once any card has one.`);
-          continue;
-        }
-        const parsed = this.readCardNumber(source.text);
-        if (parsed === null) {
-          numbersOk = false;
-          errors.push(`Line ${source.line}: card number must be one integer.`);
-          continue;
-        }
-        const earlier = used.get(parsed);
-        if (earlier !== undefined) {
-          numbersOk = false;
-          errors.push(`Line ${source.line}: card number ${parsed} is already used on line ${earlier}.`);
-          continue;
-        }
-        if (highest !== null && parsed < highest.value) {
-          numbersOk = false;
-          errors.push(`Line ${source.line}: card number ${parsed} is out of order after line ${highest.line}.`);
-          used.set(parsed, source.line);
-          continue;
-        }
-        used.set(parsed, source.line);
-        highest = { value: parsed, line: source.line };
-        cards[n].cardNumber = parsed;
-      }
-    }
+    const numbersOk = this.assignCardNumbers(cards, cardNumbers, sectionLines, errors);
 
     const presentNumbers = new Set(cards.map(card => card.cardNumber));
     for (let n = 0; n < cards.length; n++) {
@@ -447,6 +411,62 @@ export class FlashCardDeckCreate {
     }
 
     return errors;
+  }
+
+  /**
+   * Sets every card number once the cards are known.
+   * A file with no number section uses 1, 2, 3, ...
+   * Otherwise every card must carry one integer, with no repeats
+   * and each number greater than the ones before it.
+   * Returns false when any of those checks fail.
+   */
+  private static assignCardNumbers(
+    cards: FlashCard[],
+    sources: { text: string | null; line: number }[],
+    sectionLines: { front: number; back: number }[],
+    errors: string[],
+  ): boolean {
+    const anyNumber = sources.some(source => source.text !== null);
+    if (!anyNumber) {
+      cards.forEach((card, index) => {
+        card.cardNumber = index + 1;
+      });
+      return true;
+    }
+
+    const used = new Map<number, number>();
+    let highest: { value: number; line: number } | null = null;
+    let ok = true;
+    for (let n = 0; n < cards.length; n++) {
+      const source = sources[n];
+      if (source.text === null) {
+        ok = false;
+        errors.push(`Line ${sectionLines[n].front}: every card needs a number (#######) once any card has one.`);
+        continue;
+      }
+      const parsed = this.readCardNumber(source.text);
+      if (parsed === null) {
+        ok = false;
+        errors.push(`Line ${source.line}: card number must be one integer.`);
+        continue;
+      }
+      const earlier = used.get(parsed);
+      if (earlier !== undefined) {
+        ok = false;
+        errors.push(`Line ${source.line}: card number ${parsed} is already used on line ${earlier}.`);
+        continue;
+      }
+      if (highest !== null && parsed < highest.value) {
+        ok = false;
+        errors.push(`Line ${source.line}: card number ${parsed} is out of order after line ${highest.line}.`);
+        used.set(parsed, source.line);
+        continue;
+      }
+      used.set(parsed, source.line);
+      highest = { value: parsed, line: source.line };
+      cards[n].cardNumber = parsed;
+    }
+    return ok;
   }
 
   /**
