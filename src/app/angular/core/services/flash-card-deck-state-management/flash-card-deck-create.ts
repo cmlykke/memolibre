@@ -196,6 +196,7 @@ export class FlashCardDeckCreate {
     closeGloss();
 
     const frontSeen = new Set<string>();
+    const frontLine = new Map<string, number>();
     const backSeen = new Set<string>();
     for (let n = 0; n < cards.length; n++) {
       const built = cards[n];
@@ -203,6 +204,7 @@ export class FlashCardDeckCreate {
         errors.push(`Line ${sectionLines[n].front}: Duplicate ## content`);
       } else {
         frontSeen.add(built.frontSide);
+        frontLine.set(built.frontSide, sectionLines[n].front);
       }
       if (backSeen.has(built.backSide)) {
         errors.push(`Line ${sectionLines[n].back}: Duplicate ### content`);
@@ -210,11 +212,10 @@ export class FlashCardDeckCreate {
         backSeen.add(built.backSide);
       }
     }
-    const frontSet = new Set(cards.map(built => built.frontSide));
-    for (const built of cards) {
-      if (frontSet.has(built.backSide)) {
-        errors.push('Cross duplicate between ## and ###');
-        break;
+    for (let n = 0; n < cards.length; n++) {
+      const match = frontLine.get(cards[n].backSide);
+      if (match !== undefined) {
+        errors.push(`Line ${sectionLines[n].back}: Cross duplicate of the front on line ${match}`);
       }
     }
 

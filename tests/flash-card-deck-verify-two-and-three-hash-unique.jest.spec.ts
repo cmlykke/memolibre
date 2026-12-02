@@ -128,9 +128,31 @@ backtext`;
 text
 ### front
 text`;
-    const messages = ['Cross duplicate between ## and ###'];
+    const messages = ['Line 3: Cross duplicate of the front on line 1'];
 
-    it('rejects cross duplicate between ## and ###', () => {
+    it('rejects cross duplicate between ## and ### and reports both lines', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
+    });
+
+      it('does not create a deck', () => {
+        const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+        expect(deck).toBeNull();
+        expect(errors).toEqual(messages);
+      });
+    });
+
+  describe('two backs that each match a front', () => {
+    const input = `## one
+### two
+
+## two
+### one`;
+    const messages = [
+      'Line 2: Cross duplicate of the front on line 4',
+      'Line 5: Cross duplicate of the front on line 1',
+    ];
+
+    it('reports each colliding back and the front it matches', () => {
       expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual(messages);
     });
 
