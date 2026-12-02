@@ -42,14 +42,16 @@ export enum TooltipKey {
     "• A later line beginning with '#' or '##' starts the next card.\n" +
     "• Blank lines belong to the current section. Leading and trailing whitespace is removed from each section.\n" +
     "\n" +
-    "Markers (1–6 '#' at the very start of a line. The text may follow on that line, with or without a space, or on the lines below):\n" +
+    "Markers (1–8 '#' at the very start of a line. The text may follow on that line, with or without a space, or on the lines below):\n" +
     "• # Title (optional).\n" +
     "• ## Front (required).\n" +
     "• ### Back (required), after the front.\n" +
     "• #### Tags (optional, space-separated, lowercase letters and digits). The same tag is not repeated in one #### section.\n" +
     "• ##### Primary info (optional).\n" +
-    "• ###### Secondary info (optional). This is the longest marker.\n" +
-    "• A line starting with 7 or more '#' is not allowed.\n" +
+    "• ###### Secondary info (optional).\n" +
+    "• ####### Card number (optional). One integer. If any card has this section, every card needs it. A repeated number is not allowed. Each number must be greater than the numbers before it. A gap is allowed. With no card numbers in the file, cards are numbered 1, 2, 3, ...\n" +
+    "• ######## Notable cards (optional). Integers separated by spaces. A repeated number is kept. Each number must be a card in the deck.\n" +
+    "• A line starting with 9 or more '#' is not allowed.\n" +
     "• A space or other character before '#' makes those '#' ordinary text.\n" +
     "\n" +
     "Order:\n" +

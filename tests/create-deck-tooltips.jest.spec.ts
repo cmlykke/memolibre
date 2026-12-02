@@ -4,6 +4,15 @@ jest.mock('@angular/core', () => ({
 
 import { TooltipKey } from '../src/app/angular/shared/services/tooltip.service';
 
+describe('Create Deck format tooltip', () => {
+  it('describes card numbers and notable cards', () => {
+    const text = TooltipKey.CREATEDECK_CREATEDECKFIELD;
+    expect(text).toContain('#######');
+    expect(text).toContain('########');
+    expect(text).not.toContain('7 or more');
+  });
+});
+
 describe('Create Deck merge tooltips', () => {
   it('explains Select JSON', () => {
     expect(TooltipKey.CREATEDECK_MERGESELECT).toBe(
