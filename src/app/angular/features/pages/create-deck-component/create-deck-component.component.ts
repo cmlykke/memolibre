@@ -82,7 +82,7 @@ export class CreateDeckComponent {
       return;
     }
     const result = this.globalStateService.createNewDeckState(
-      this.newDeckContent.trim(),
+      this.newDeckContent,
       this.newDeckName.trim(),
       (this.newInfoName ?? '').trim(),
     );
