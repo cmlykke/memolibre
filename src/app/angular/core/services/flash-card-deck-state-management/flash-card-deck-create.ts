@@ -279,10 +279,9 @@ export class FlashCardDeckCreate {
 
   /**
    * Tag glossary rules:
-   * every unique lowercase-alphanumeric #### tag needs exactly one //// line,
-   * that line is the tag alone, and the description is on the lines below.
-   * A blank line stays inside the tag section. Card markers after //// are
-   * reported by parseDeck.
+   * a #### section holds zero or more lowercase-alphanumeric tags, with no
+   * repeats inside that section. Each unique tag in the file needs exactly
+   * one //// line. That line is the tag alone. A description below it is optional.
    */
   private static verifyTagGlossaryRules(input: string): string[] {
     const lines = input.split(/\r?\n/);
@@ -291,6 +290,7 @@ export class FlashCardDeckCreate {
     const tagLine = new Map<string, number>();
     const tagOrder: string[] = [];
     let collectingTags = false;
+    let sectionTags = new Set<string>();
 
     const collectTags = (text: string, lineNo: number) => {
       for (const tag of text.trim().split(/\s+/).filter(part => part.length > 0)) {
@@ -298,6 +298,11 @@ export class FlashCardDeckCreate {
           errors.push(`Line ${lineNo}: tag "${tag}" must contain only lowercase alphanumeric characters`);
           continue;
         }
+        if (sectionTags.has(tag)) {
+          errors.push(`Line ${lineNo}: duplicate tag "${tag}"`);
+          continue;
+        }
+        sectionTags.add(tag);
         if (!tagLine.has(tag)) {
           tagLine.set(tag, lineNo);
           tagOrder.push(tag);
@@ -310,6 +315,7 @@ export class FlashCardDeckCreate {
       const tagHeading = line.match(/^####([^#].*)?$/);
       if (tagHeading) {
         collectingTags = true;
+        sectionTags = new Set<string>();
         collectTags(tagHeading[1] ?? '', i + 1);
         continue;
       }
@@ -346,21 +352,6 @@ export class FlashCardDeckCreate {
       } else if (refs.length > 1) {
         for (let extra = 1; extra < refs.length; extra++) {
           errors.push(`Line ${refs[extra]}: duplicate //// line for tag "${tag}"`);
-        }
-      }
-    }
-
-    const hasTagHeading = lines.some(line => /^####([^#]|$)/.test(line));
-    if (hasTagHeading) {
-      for (let i = 0; i < lines.length; i++) {
-        if (!lines[i].startsWith('////')) continue;
-        const body: string[] = [];
-        for (let j = i + 1; j < lines.length; j++) {
-          if (lines[j].startsWith('////')) break;
-          body.push(lines[j]);
-        }
-        if (body.join('\n').trim().length === 0) {
-          errors.push(`Line ${i + 1}: //// ref without following content`);
         }
       }
     }

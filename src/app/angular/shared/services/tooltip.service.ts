@@ -46,7 +46,7 @@ export enum TooltipKey {
     "• # Title (optional).\n" +
     "• ## Front (required).\n" +
     "• ### Back (required), after the front.\n" +
-    "• #### Tags (optional, space-separated, lowercase letters and digits).\n" +
+    "• #### Tags (optional, space-separated, lowercase letters and digits). The same tag is not repeated in one #### section.\n" +
     "• ##### Primary info (optional).\n" +
     "• ###### Secondary info (optional). This is the longest marker.\n" +
     "• A line starting with 7 or more '#' is not allowed.\n" +
@@ -61,7 +61,7 @@ export enum TooltipKey {
     "Glossary:\n" +
     "• A line beginning with '////' starts the tag glossary and ends the cards.\n" +
     "• No card marker may appear after that line. A '#' that does not start a line is ordinary text.\n" +
-    "• The word after '////' is one tag of lowercase letters and digits. The description is the lines below it.\n" +
+    "• Each unique tag has exactly one '////' line. The word after '////' is that tag. A description on the lines below is optional.\n" +
     "• '####' may be followed directly by '////'.\n" +
     "\n" +
     "Example:\n" +

@@ -334,13 +334,50 @@ Non-empty content here.`;
     expect(result).toHaveLength(0);
   });
 
-  it('rejects //// ref without following content', () => {
+  it('accepts a //// tag with no description and stores an empty description', () => {
     const input = `## question
 ### answer
 #### tag
 
 //// tag`;
+    expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+    const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(errors).toEqual([]);
+    expect(deck!.cards[0].tags).toEqual(['tag']);
+    expect(deck!.tags.tag).toBe('');
+  });
+
+  it('accepts a #### section with no tags', () => {
+    const input = `## question
+### answer
+####`;
+    expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([]);
+    const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(errors).toEqual([]);
+    expect(deck!.cards[0].tags).toEqual([]);
+  });
+
+  it('rejects a repeated tag in one #### section and does not create a deck', () => {
+    const input = `## question
+### answer
+#### math math
+
+//// math`;
+    const message = 'Line 3: duplicate tag "math"';
+    expect(FlashCardDeckCreate.verifyNewDeckContent(input)).toEqual([message]);
+    const [deck, errors] = FlashCardDeckCreate.createNewDeck(input, 'name');
+    expect(deck).toBeNull();
+    expect(errors).toEqual([message]);
+  });
+
+  it('rejects a repeated tag on a later line of the same #### section', () => {
+    const input = `## question
+### answer
+#### math
+math
+
+//// math`;
     const result = FlashCardDeckCreate.verifyNewDeckContent(input);
-    expect(result).toEqual(['Line 5: //// ref without following content']);
+    expect(result).toEqual(['Line 4: duplicate tag "math"']);
   });
 });
