@@ -331,8 +331,7 @@ export class GlobalStateService {
       if (newDeck && result.length == 0) {
         return { ok: true, value: 'Deck created successfully' };
       } else {
-        const errorMessages: string = "errors: " + result.join(', ');
-        return { ok: false, error: errorMessages };
+        return { ok: false, error: result.join('\n') };
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred.';
