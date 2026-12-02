@@ -127,11 +127,20 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(deck?.deckName).toBe('Biology');
     expect(deck?.deckInfo).toBe('notes');
     expect(deck?.settings).toEqual({});
-    expect(deck?.tags).toEqual({ pets: 'about pets', leaf: 'green' });
+    expect(deck?.tags).toEqual({
+      pets: 'about pets',
+      leaf: 'green',
+      animals: 'animals.json',
+      plants: 'plants.json',
+    });
     expect(deck?.cards.map(entry => entry.cardNumber)).toEqual([1, 2, 3]);
     expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['cat', 'dog', 'oak']);
     expect(deck?.cards.map(entry => entry.notableCards)).toEqual([[5], [], []]);
-    expect(deck?.cards.map(entry => entry.tags)).toEqual([['pets'], [], []]);
+    expect(deck?.cards.map(entry => entry.tags)).toEqual([
+      ['pets', 'animals'],
+      ['animals'],
+      ['plants'],
+    ]);
     expect(deck?.cards[0].repetitionValue).toBe(3);
 
     animals.deck.cards[0].notableCards.push(9);
@@ -191,5 +200,73 @@ describe('FlashCardDeckMerge.merge', () => {
 
     expect(deck).toBeNull();
     expect(errors).toEqual(['File "animals.json" has repeated card number 2.']);
+  });
+
+  it('does not repeat a file tag the card already has, and appends a new one', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'cat', tags: ['animals', 'pets'] }),
+        card({ cardNumber: 2, frontSide: 'dog', tags: ['pets'] }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards.map(entry => entry.tags)).toEqual([
+      ['animals', 'pets'],
+      ['pets', 'animals'],
+    ]);
+  });
+
+  it('returns no deck when two file names produce the same tag', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('A B.json', [card({ cardNumber: 1 })]),
+      source('AB.json', [card({ cardNumber: 1 })]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['Files "A B.json" and "AB.json" both produce the tag "AB".']);
+  });
+
+  it('returns no deck when the file tag is already in a deck', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [card({ cardNumber: 1 })], { animals: 'animals.json' }),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['File "animals.json" already uses the tag "animals".']);
+  });
+
+  it('returns no deck when a file name produces no tag', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('.json', [card({ cardNumber: 1 })]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['File name ".json" does not produce a tag.']);
+  });
+
+  it('registers the file tag when the file has no cards', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', []),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards).toEqual([]);
+    expect(deck?.tags).toEqual({ animals: 'animals.json' });
+  });
+
+  it('returns every title error in source order', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('.json', []),
+      source('animals.json', [], { animals: 'about animals' }),
+      source('café.json', []),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File name ".json" does not produce a tag.',
+      'File "animals.json" already uses the tag "animals".',
+      'File name "café.json" must contain only visible ASCII characters.',
+    ]);
   });
 });

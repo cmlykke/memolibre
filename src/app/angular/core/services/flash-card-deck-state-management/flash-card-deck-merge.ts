@@ -30,7 +30,7 @@ export class FlashCardDeckMerge {
 
   /**
    * Concatenates source decks in array order and renumbers cards from 1.
-   * Card fields other than cardNumber are copied. File-title tags are not added.
+   * Each card gains the tag for its file name. Notable numbers are copied.
    */
   public static merge(
     newDeckName: string,
@@ -45,9 +45,33 @@ export class FlashCardDeckMerge {
       return [null, ['Select at least one JSON deck.']];
     }
 
+    const glossaryKeys = new Set<string>();
+    for (const source of sources) {
+      for (const key of Object.keys(source.deck.tags ?? {})) {
+        glossaryKeys.add(key);
+      }
+    }
+
     const errors: string[] = [];
+    const fileTags: { source: DeckMergeSource; key: string }[] = [];
+    const seenFileKeys = new Map<string, string>();
     for (const source of sources) {
       errors.push(...this.cardNumberErrors(source.fileName, source.deck.cards));
+      const [key, titleError] = this.tagForFileName(source.fileName);
+      if (!key) {
+        errors.push(titleError ?? `File name "${source.fileName}" does not produce a tag.`);
+        continue;
+      }
+      if (glossaryKeys.has(key)) {
+        errors.push(`File "${source.fileName}" already uses the tag "${key}".`);
+      }
+      const earlier = seenFileKeys.get(key);
+      if (earlier !== undefined) {
+        errors.push(`Files "${earlier}" and "${source.fileName}" both produce the tag "${key}".`);
+      } else {
+        seenFileKeys.set(key, source.fileName);
+      }
+      fileTags.push({ source, key });
     }
     if (errors.length !== 0) {
       return [null, errors];
@@ -61,12 +85,15 @@ export class FlashCardDeckMerge {
         }
       }
     }
+    for (const { source, key } of fileTags) {
+      tags[key] = source.fileName;
+    }
 
     const cards: FlashCard[] = [];
     let cardNumber = 1;
-    for (const source of sources) {
+    for (const { source, key } of fileTags) {
       for (const card of source.deck.cards) {
-        cards.push(this.placeCard(card, cardNumber++));
+        cards.push(this.placeCard(card, cardNumber++, key));
       }
     }
 
@@ -79,11 +106,15 @@ export class FlashCardDeckMerge {
     }, []];
   }
 
-  private static placeCard(card: FlashCard, cardNumber: number): FlashCard {
+  private static placeCard(card: FlashCard, cardNumber: number, fileTag: string): FlashCard {
+    const tags = [...(card.tags ?? [])];
+    if (!tags.includes(fileTag)) {
+      tags.push(fileTag);
+    }
     return {
       ...card,
       cardNumber,
-      tags: [...(card.tags ?? [])],
+      tags,
       notableCards: [...(card.notableCards ?? [])],
     };
   }
