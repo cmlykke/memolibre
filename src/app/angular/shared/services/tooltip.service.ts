@@ -94,6 +94,12 @@ export enum TooltipKey {
     "or download them from external sources",
   LOADDATA_SELECTBUTTON = "Browse your device to select a deck file to import",
   LOADDATA_DOWNLOADBUTTON = "Download your current deck to save or share with others",
+  LOADDATA_DOWNLOADTXT =
+    "Download the current deck as a text file for the Create Deck page.\n" +
+    "Pasting that text into Create Deck rebuilds the cards, the tag glossary, the card numbers, and the notable cards. " +
+    "Type the same deck name and deck info on that form if those should match too.\n" +
+    "Practice counts are not in this file. Create Deck starts those fresh.\n" +
+    "If this deck cannot be written in that format, nothing is downloaded and this page explains why.",
   LOADDATA_DRAGANDDROP = "Drag and drop a deck file here to quickly import it",
   LOADDATA_GOTOPRACTICE = "Start practicing with the currently loaded deck",
   PRACTICE_UNLOCKTAGS =

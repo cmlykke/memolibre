@@ -2,7 +2,7 @@ jest.mock('@angular/core', () => ({
   Injectable: () => (target: any) => target,
 }));
 
-import { TooltipKey } from '../src/app/angular/shared/services/tooltip.service';
+import { TooltipKey, TooltipService } from '../src/app/angular/shared/services/tooltip.service';
 
 describe('Create Deck format tooltip', () => {
   it('describes card numbers and notable cards', () => {
@@ -10,6 +10,15 @@ describe('Create Deck format tooltip', () => {
     expect(text).toContain('#######');
     expect(text).toContain('########');
     expect(text).not.toContain('7 or more');
+  });
+});
+
+describe('Load page Download TXT tooltip', () => {
+  it('explains card numbers and practice counts', () => {
+    const text = TooltipKey.LOADDATA_DOWNLOADTXT;
+    expect(text).toContain('card numbers');
+    expect(text).toContain('Practice counts');
+    expect(new TooltipService().getTooltip(text)).toBe(text);
   });
 });
 

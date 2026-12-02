@@ -12,6 +12,7 @@
     </button>
     <button class="button" (click)="downloadTextDeck()" [class.with-tooltip]="showTooltips">
       Download TXT
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.LOADDATA_DOWNLOADTXT">?</span>
     </button>
     <input
       #fileInput
