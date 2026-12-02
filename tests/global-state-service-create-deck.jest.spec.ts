@@ -44,6 +44,13 @@ describe('GlobalStateService.createNewDeckState', () => {
     expect(service.getState().practiceSession.deck).toBeNull();
   });
 
+  it('returns ok:false with "Please enter deck content." when content is whitespace', () => {
+    const result = service.createNewDeckState('  \n\t', 'My Deck', '');
+    expect(result.ok).toBe(false);
+    expect((result as any).error).toBe('Please enter deck content.');
+    expect(service.getState().practiceSession.deck).toBeNull();
+  });
+
   it('shows each parser error on its own line and does not store a deck', () => {
     const invalidContent = '## Dup Front\n### Dup Back\n\n## Dup Front\n### Dup Back';
     const result = service.createNewDeckState(invalidContent, 'My Deck', '');

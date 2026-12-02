@@ -305,12 +305,6 @@ export class GlobalStateService {
   createNewDeckState(newDeckContent: string,
                      newDeckName: string,
                      newDeckInfo: string): Result<string, string> {
-    if (!newDeckName?.trim()) {
-      return { ok: false, error: 'Deck name is required.' };
-    }
-    if (!newDeckContent.trim()) {
-      return { ok: false, error: 'Please enter deck content.' };
-    }
     try {
       const [newDeck, result]: [FlashCardDeck | null, string[]] = FlashCardDeckCreate.createNewDeck(
         newDeckContent,
@@ -326,13 +320,9 @@ export class GlobalStateService {
           },
         };
         this.setFlashCardDeck(deckWithSettings);
-      }
-
-      if (newDeck && result.length == 0) {
         return { ok: true, value: 'Deck created successfully' };
-      } else {
-        return { ok: false, error: result.join('\n') };
       }
+      return { ok: false, error: result.join('\n') };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred.';
       return { ok: false, error: `Error: ${errorMessage}` };

@@ -73,18 +73,10 @@ export class CreateDeckComponent {
   }
 
   createDeck(): void {
-    if (!this.newDeckName?.trim()) {
-      this.resultMessage = 'Deck name is required.';
-      return;
-    }
-    if (!this.newDeckContent.trim()) {
-      this.resultMessage = 'Please enter deck content.';
-      return;
-    }
     const result = this.globalStateService.createNewDeckState(
       this.newDeckContent,
-      this.newDeckName.trim(),
-      (this.newInfoName ?? '').trim(),
+      this.newDeckName ?? '',
+      this.newInfoName ?? '',
     );
     this.resultMessage = result.ok ? result.value : result.error;
   }

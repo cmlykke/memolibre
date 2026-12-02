@@ -33,6 +33,26 @@ describe('CreateDeckComponent.createDeck', () => {
     component = new CreateDeckComponent(service);
   });
 
+  it('shows the missing-name message from createNewDeck', () => {
+    component.newDeckName = '   ';
+    component.newDeckContent = '### back';
+
+    component.createDeck();
+
+    expect(component.resultMessage).toBe('Deck name is required.');
+    expect(service.getState().practiceSession.deck).toBeNull();
+  });
+
+  it('shows the empty-content message from createNewDeck', () => {
+    component.newDeckName = 'My Deck';
+    component.newDeckContent = '  \n\t';
+
+    component.createDeck();
+
+    expect(component.resultMessage).toBe('Please enter deck content.');
+    expect(service.getState().practiceSession.deck).toBeNull();
+  });
+
   it('reports a duplicate on the gutter line when the file starts with a blank line', () => {
     component.newDeckName = 'My Deck';
     component.newDeckContent = '\n## same\n### one\n\n## same\n### two';

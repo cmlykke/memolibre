@@ -14,16 +14,22 @@ const minimalDeck = '## Front one\n### Back one\n\n## Front two\n### Back two';
 
 describe('FlashCardDeckCreate', () => {
   describe('createNewDeck', () => {
-    it('returns [null, []] when no deckName', () => {
+    it('returns no deck when no deckName', () => {
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(minimalDeck);
       expect(deck).toBeNull();
-      expect(errors).toEqual([]);
+      expect(errors).toEqual(['Deck name is required.']);
     });
 
-    it('returns [null, []] when deckName is whitespace', () => {
+    it('returns no deck when deckName is whitespace', () => {
       const [deck, errors] = FlashCardDeckCreate.createNewDeck(minimalDeck, '  ');
       expect(deck).toBeNull();
-      expect(errors).toEqual([]);
+      expect(errors).toEqual(['Deck name is required.']);
+    });
+
+    it('reports the missing name when the file is also invalid', () => {
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck('### back', '');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(['Deck name is required.']);
     });
 
     it('creates deck from minimal valid content', () => {
@@ -135,11 +141,19 @@ chem info`;
       });
     });
 
-    it('handles empty content', () => {
+    it('returns no deck when content is empty', () => {
+      expect(FlashCardDeckCreate.verifyNewDeckContent('')).toEqual([]);
       const [deck, errors] = FlashCardDeckCreate.createNewDeck('', 'name');
-      expect(deck!.cards.length).toBe(0);
-      expect(errors).toEqual([]);
-      expect(Object.keys(deck!.tags)).toEqual([]);
+      expect(deck).toBeNull();
+      expect(errors).toEqual(['Please enter deck content.']);
+    });
+
+    it('returns no deck when content is whitespace', () => {
+      const content = '  \n\t';
+      expect(FlashCardDeckCreate.verifyNewDeckContent(content)).toEqual([]);
+      const [deck, errors] = FlashCardDeckCreate.createNewDeck(content, 'name');
+      expect(deck).toBeNull();
+      expect(errors).toEqual(['Please enter deck content.']);
     });
 
     describe('a repeated front with different backs', () => {

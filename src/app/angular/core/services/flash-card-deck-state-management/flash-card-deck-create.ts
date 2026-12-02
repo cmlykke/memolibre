@@ -21,7 +21,10 @@ export class FlashCardDeckCreate {
     const normalizedDeckInfo = newDeckInfo?.trim();
 
     if (!normalizedDeckName) {
-      return [null, []];
+      return [null, ['Deck name is required.']];
+    }
+    if (!newDeckContent.trim()) {
+      return [null, ['Please enter deck content.']];
     }
 
     const parsed = this.parseDeck(newDeckContent);
