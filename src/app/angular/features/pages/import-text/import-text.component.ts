@@ -159,7 +159,7 @@ export class ImportTextComponent {
       names.push(file.fileName);
       const [deck, error] = FlashCardDeckJson.read(file.text);
       if (!deck) {
-        errors.push(`${file.fileName}: ${error ?? FlashCardDeckJson.shapeError}`);
+        errors.push(this.mergeParseLine(file.fileName, error));
         continue;
       }
       parsed.push({ fileName: file.fileName, deck });
@@ -189,38 +189,77 @@ export class ImportTextComponent {
 
     this.mergeReadInProgress = true;
     this.resultMessage = '';
-    const texts: ({ fileName: string; text: string } | undefined)[] = new Array(files.length);
+    const outcomes: ({ text: string } | { failed: true } | undefined)[] = new Array(files.length);
     let pending = files.length;
+    const settle = () => {
+      if (generation !== this.mergeReadGeneration) {
+        return;
+      }
+      pending -= 1;
+      if (pending !== 0) {
+        return;
+      }
+      this.publishMergeRead(files, outcomes);
+    };
     files.forEach((file, index) => {
       const reader = new FileReader();
       reader.onload = () => {
         if (generation !== this.mergeReadGeneration) {
           return;
         }
-        texts[index] = { fileName: file.name, text: String(reader.result ?? '') };
-        pending -= 1;
-        if (pending !== 0) {
-          return;
-        }
-        this.mergeReadInProgress = false;
-        if (texts.every(entry => entry !== undefined)) {
-          this.receiveMergeFileTexts(texts as { fileName: string; text: string }[]);
-        }
+        outcomes[index] = { text: String(reader.result ?? '') };
+        settle();
       };
       reader.onerror = () => {
         if (generation !== this.mergeReadGeneration) {
           return;
         }
-        pending -= 1;
-        this.mergeFilesReady = false;
-        this.selectedMergeFiles = [];
-        this.resultMessage = `Error: Failed to read file ${file.name}`;
-        if (pending === 0) {
-          this.mergeReadInProgress = false;
-        }
+        outcomes[index] = { failed: true };
+        settle();
       };
       reader.readAsText(file);
     });
+  }
+
+  /**
+   * Publishes one batch after every file has settled.
+   * A read failure and a parse failure are separate lines, in file order.
+   * A file that failed to read is not parsed.
+   */
+  private publishMergeRead(
+    files: File[],
+    outcomes: ({ text: string } | { failed: true } | undefined)[],
+  ): void {
+    this.mergeReadInProgress = false;
+    const anyFailed = outcomes.some(outcome => !outcome || 'failed' in outcome);
+    if (!anyFailed) {
+      this.receiveMergeFileTexts(files.map((file, index) => ({
+        fileName: file.name,
+        text: (outcomes[index] as { text: string }).text,
+      })));
+      return;
+    }
+
+    const lines: string[] = [];
+    files.forEach((file, index) => {
+      const outcome = outcomes[index];
+      if (!outcome || 'failed' in outcome) {
+        lines.push(`Error: Failed to read file ${file.name}`);
+        return;
+      }
+      const [deck, error] = FlashCardDeckJson.read(outcome.text);
+      if (!deck) {
+        lines.push(this.mergeParseLine(file.name, error));
+      }
+    });
+    this.selectedMergeFileNames = files.map(file => file.name);
+    this.selectedMergeFiles = [];
+    this.mergeFilesReady = false;
+    this.resultMessage = lines.join('\n');
+  }
+
+  private mergeParseLine(fileName: string, error: string | null): string {
+    return `${fileName}: ${error ?? FlashCardDeckJson.shapeError}`;
   }
 
   protected readonly TooltipKey = TooltipKey;

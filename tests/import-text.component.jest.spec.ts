@@ -408,6 +408,104 @@ describe('ImportTextComponent.mergeDecks', () => {
   });
 });
 
+describe('ImportTextComponent.readMergeFiles', () => {
+  const originalFileReader = globalThis.FileReader;
+
+  afterEach(() => {
+    globalThis.FileReader = originalFileReader;
+  });
+
+  function useReader(readAsText: (file: File) => { fail?: boolean; text?: string }): void {
+    class ScriptedFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      readAsText(file: File): void {
+        const outcome = readAsText(file);
+        if (outcome.fail) {
+          this.onerror?.();
+          return;
+        }
+        this.result = outcome.text ?? '';
+        this.onload?.();
+      }
+    }
+    (globalThis as unknown as { FileReader: typeof ScriptedFileReader }).FileReader = ScriptedFileReader;
+  }
+
+  it('shows both files that fail to read, and not a partial error', () => {
+    const service = new GlobalStateService();
+    const component = new ImportTextComponent(service);
+    const readers: { onerror: (() => void) | null }[] = [];
+    class HeldFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      readAsText(): void {
+        readers.push(this);
+      }
+    }
+    (globalThis as unknown as { FileReader: typeof HeldFileReader }).FileReader = HeldFileReader;
+
+    selectNamedFiles(component, ['animals.json', 'plants.json']);
+    component.resultMessage = 'The selected files are still being read.';
+
+    readers[0].onerror?.();
+
+    expect(component.resultMessage).toBe('The selected files are still being read.');
+    expect(component.mergeFilesReady).toBe(false);
+
+    readers[1].onerror?.();
+
+    expect(component.resultMessage).toBe(
+      'Error: Failed to read file animals.json\nError: Failed to read file plants.json',
+    );
+    expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
+    expect(component.selectedMergeFiles).toEqual([]);
+    expect(component.mergeFilesReady).toBe(false);
+    expect(service.getFlashCardDeck()).toBeNull();
+  });
+
+  it('shows a read failure and a parse failure in file order and does not merge', () => {
+    const service = new GlobalStateService();
+    service.createNewDeckState('## Front one\n### Back one', 'My Deck', '');
+    const component = new ImportTextComponent(service);
+    const merge = jest.spyOn(service, 'mergeDecksState');
+    useReader(file => file.name === 'animals.json' ? { fail: true } : { text: '{' });
+
+    selectNamedFiles(component, ['animals.json', 'plants.json']);
+    component.mergeDecks();
+
+    expect(component.resultMessage).toBe(
+      'Error: Failed to read file animals.json\n' +
+      'plants.json: Error: Could not parse the file as JSON.',
+    );
+    expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
+    expect(component.selectedMergeFiles).toEqual([]);
+    expect(component.mergeFilesReady).toBe(false);
+    expect(merge).not.toHaveBeenCalled();
+    expect(service.getFlashCardDeck()?.deckName).toBe('My Deck');
+    expect(service.getFlashCardDeck()?.cards.map(card => card.frontSide)).toEqual(['Front one']);
+  });
+
+  it('keeps a batch that all loads and all parses ready, with an empty status line', () => {
+    const service = new GlobalStateService();
+    const component = new ImportTextComponent(service);
+    component.resultMessage = 'Deck created successfully';
+    useReader(() => ({ text: deckText('Animals') }));
+
+    selectNamedFiles(component, ['animals.json', 'plants.json']);
+
+    expect(component.resultMessage).toBe('');
+    expect(component.mergeFilesReady).toBe(true);
+    expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
+    expect(component.selectedMergeFiles.map(source => source.fileName)).toEqual(['animals.json', 'plants.json']);
+    expect(service.getFlashCardDeck()).toBeNull();
+  });
+});
+
 describe('ImportTextComponent merge drop', () => {
   const originalFileReader = globalThis.FileReader;
 
