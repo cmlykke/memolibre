@@ -272,4 +272,40 @@ describe('GlobalStateService.startDeckWithCard', () => {
     expect(card?.secondaryInfo).toBe('DMS');
     expect(card?.cardNumber).toBe(1);
   });
+
+  it('refuses to start again when a deck is already open', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+
+    const result = service.startDeckWithCard(
+      'History',
+      'Dates',
+      startedCard({ frontSide: 'Capital of France', backSide: 'Paris' }),
+    );
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: false, error: 'A deck is already open.' });
+    expect(deck?.deckName).toBe('Geography');
+    expect(deck?.deckInfo).toBe('Places');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Capital of Australia']);
+  });
+
+  it('appends a card through addCard and leaves the open deck name and info', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+
+    const result = service.addCard(startedCard({
+      cardNumber: 2,
+      frontSide: 'Capital of France',
+      backSide: 'Paris',
+      cardName: 'France',
+    }));
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: true, value: 'Card added successfully' });
+    expect(deck?.deckName).toBe('Geography');
+    expect(deck?.deckInfo).toBe('Places');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual([
+      'Capital of Australia',
+      'Capital of France',
+    ]);
+  });
 });
