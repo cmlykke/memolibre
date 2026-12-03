@@ -46,12 +46,7 @@ export class FlashCardDeckMerge {
       return [null, ['Select at least one JSON deck.']];
     }
 
-    const glossaryKeys = new Set<string>();
-    for (const source of sources) {
-      for (const key of Object.keys(source.deck.tags ?? {})) {
-        glossaryKeys.add(key);
-      }
-    }
+    const tagOwners = this.tagOwners(sources);
 
     const errors: string[] = [];
     const fileTags: { source: DeckMergeSource; key: string }[] = [];
@@ -64,8 +59,14 @@ export class FlashCardDeckMerge {
         errors.push(titleError ?? `File name "${source.fileName}" does not produce a tag.`);
         continue;
       }
-      if (glossaryKeys.has(key)) {
-        errors.push(`File "${source.fileName}" already uses the tag "${key}".`);
+      for (const owner of tagOwners.get(key) ?? []) {
+        if (owner === source) {
+          errors.push(`File "${source.fileName}" already uses the tag "${key}".`);
+        } else {
+          errors.push(
+            `File "${source.fileName}" produces the tag "${key}", which is already a tag in "${owner.fileName}".`,
+          );
+        }
       }
       const earlier = seenFileKeys.get(key);
       if (earlier !== undefined) {
@@ -116,6 +117,36 @@ export class FlashCardDeckMerge {
       tags,
       cards,
     }, []];
+  }
+
+  /**
+   * Files that already use a tag, as a glossary key or on a card.
+   * A file is named once for each tag. The deck objects are the same
+   * objects passed to merge, so a file can be told from another file
+   * with the same name.
+   */
+  private static tagOwners(sources: DeckMergeSource[]): Map<string, DeckMergeSource[]> {
+    const owners = new Map<string, DeckMergeSource[]>();
+    const add = (source: DeckMergeSource, key: string) => {
+      const files = owners.get(key) ?? [];
+      if (!files.includes(source)) {
+        files.push(source);
+        owners.set(key, files);
+      }
+    };
+    for (const source of sources) {
+      for (const key of Object.keys(source.deck.tags ?? {})) {
+        add(source, key);
+      }
+      for (const card of source.deck.cards ?? []) {
+        for (const tag of card?.tags ?? []) {
+          if (typeof tag === 'string') {
+            add(source, tag);
+          }
+        }
+      }
+    }
+    return owners;
   }
 
   /**

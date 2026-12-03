@@ -467,18 +467,61 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(Object.keys(deck?.tags ?? {})).toEqual(['pets', 'size', 'leaf', 'animals', 'plants', 'fungi']);
   });
 
-  it('does not repeat a file tag the card already has, and appends a new one', () => {
+  it('appends the file tag after the tags the card already has', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', [
-        card({ cardNumber: 1, frontSide: 'cat', tags: ['animals', 'pets'] }),
+        card({ cardNumber: 1, frontSide: 'cat', tags: ['pets'] }),
         card({ cardNumber: 2, frontSide: 'dog', tags: ['pets'] }),
       ]),
     ]);
 
     expect(errors).toEqual([]);
     expect(deck?.cards.map(entry => entry.tags)).toEqual([
-      ['animals', 'pets'],
       ['pets', 'animals'],
+      ['pets', 'animals'],
+    ]);
+  });
+
+  it('returns no deck when the file tag is already on a card in the same file', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'cat', tags: ['animals'] }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual(['File "animals.json" already uses the tag "animals".']);
+  });
+
+  it('returns no deck when the file tag is already on a card in another file', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('notes.json', [
+        card({ cardNumber: 1, frontSide: 'cat', tags: ['plants'] }),
+      ]),
+      source('plants.json', [
+        card({ cardNumber: 1, frontSide: 'oak' }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "plants.json" produces the tag "plants", which is already a tag in "notes.json".',
+    ]);
+  });
+
+  it('returns no deck when the file tag is already in another file glossary', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('notes.json', [
+        card({ cardNumber: 1, frontSide: 'cat' }),
+      ], { plants: 'green' }),
+      source('plants.json', [
+        card({ cardNumber: 1, frontSide: 'oak' }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "plants.json" produces the tag "plants", which is already a tag in "notes.json".',
     ]);
   });
 
