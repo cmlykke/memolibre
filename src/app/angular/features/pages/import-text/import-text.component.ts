@@ -27,6 +27,7 @@ export class ImportTextComponent {
   selectedMergeFiles: DeckMergeSource[] = [];
   mergeFilesReady = false;
   private mergeReadGeneration = 0;
+  private mergeReadInProgress = false;
   private appliedDeckName: string | null = null;
   private appliedDeckInfo: string | null = null;
 
@@ -97,6 +98,29 @@ export class ImportTextComponent {
     this.resultMessage = result.ok ? result.value : result.error;
   }
 
+  /**
+   * Stores one deck from the chosen JSON files.
+   * A click while files are still being read does nothing.
+   * An empty list, with no message yet, asks for a file and does not call the service.
+   */
+  mergeDecks(): void {
+    if (this.mergeReadInProgress) {
+      return;
+    }
+    if (!this.mergeFilesReady) {
+      if (this.selectedMergeFileNames.length === 0 && this.resultMessage === '') {
+        this.resultMessage = 'Select at least one JSON deck.';
+      }
+      return;
+    }
+    const result = this.globalStateService.mergeDecksState(
+      this.newDeckName ?? '',
+      this.newDeckInfo ?? '',
+      this.selectedMergeFiles,
+    );
+    this.resultMessage = result.ok ? result.value : result.error;
+  }
+
   onMergeFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = input.files ? Array.from(input.files) : [];
@@ -121,6 +145,7 @@ export class ImportTextComponent {
       }
       parsed.push({ fileName: file.fileName, deck });
     }
+    this.mergeReadInProgress = false;
     this.selectedMergeFileNames = names;
     if (errors.length !== 0) {
       this.selectedMergeFiles = [];
@@ -139,9 +164,12 @@ export class ImportTextComponent {
     this.selectedMergeFiles = [];
     this.selectedMergeFileNames = files.map(file => file.name);
     if (files.length === 0) {
+      this.mergeReadInProgress = false;
       return;
     }
 
+    this.mergeReadInProgress = true;
+    this.resultMessage = '';
     const texts: ({ fileName: string; text: string } | undefined)[] = new Array(files.length);
     let pending = files.length;
     files.forEach((file, index) => {
@@ -152,7 +180,11 @@ export class ImportTextComponent {
         }
         texts[index] = { fileName: file.name, text: String(reader.result ?? '') };
         pending -= 1;
-        if (pending === 0 && texts.every(entry => entry !== undefined)) {
+        if (pending !== 0) {
+          return;
+        }
+        this.mergeReadInProgress = false;
+        if (texts.every(entry => entry !== undefined)) {
           this.receiveMergeFileTexts(texts as { fileName: string; text: string }[]);
         }
       };
@@ -164,6 +196,9 @@ export class ImportTextComponent {
         this.mergeFilesReady = false;
         this.selectedMergeFiles = [];
         this.resultMessage = `Error: Failed to read file ${file.name}`;
+        if (pending === 0) {
+          this.mergeReadInProgress = false;
+        }
       };
       reader.readAsText(file);
     });

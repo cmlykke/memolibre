@@ -54,6 +54,11 @@
         class="hidden-input"
       />
     </div>
+    <div class="button-wrapper">
+      <button class="button" (click)="mergeDecks()">
+        Merge
+      </button>
+    </div>
     <ul class="merge-file-list" *ngIf="selectedMergeFileNames.length > 0">
       <li *ngFor="let name of selectedMergeFileNames">{{ name }}</li>
     </ul>
