@@ -362,6 +362,21 @@ describe('ImportTextComponent.mergeDecks', () => {
     expect(component.selectedMergeFileNames).toEqual([]);
   });
 
+  it('asks for a file after a successful import when no files are chosen', () => {
+    const service = new GlobalStateService();
+    const component = new ImportTextComponent(service);
+    const merge = jest.spyOn(service, 'mergeDecksState');
+    component.newDeckName = 'Capitals';
+    component.newDeckContent = '## Capital of France\n### Paris';
+    component.importDeck();
+
+    component.mergeDecks();
+
+    expect(component.resultMessage).toBe('Select at least one JSON deck.');
+    expect(merge).not.toHaveBeenCalled();
+    expect(service.getFlashCardDeck()?.deckName).toBe('Capitals');
+  });
+
   describe('while a file read has not finished', () => {
     const originalFileReader = globalThis.FileReader;
 

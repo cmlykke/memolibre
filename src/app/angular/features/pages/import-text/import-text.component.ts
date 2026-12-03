@@ -100,15 +100,17 @@ export class ImportTextComponent {
 
   /**
    * Stores one deck from the chosen JSON files.
-   * A click while files are still being read does nothing.
-   * An empty list, with no message yet, asks for a file and does not call the service.
+   * Every click sets the status line. A read still in progress explains
+   * that it is waiting. An empty list asks for a file. File errors stay.
+   * Neither of those calls the service.
    */
   mergeDecks(): void {
     if (this.mergeReadInProgress) {
+      this.resultMessage = 'The selected files are still being read.';
       return;
     }
     if (!this.mergeFilesReady) {
-      if (this.selectedMergeFileNames.length === 0 && this.resultMessage === '') {
+      if (this.selectedMergeFileNames.length === 0) {
         this.resultMessage = 'Select at least one JSON deck.';
       }
       return;
