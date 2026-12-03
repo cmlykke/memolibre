@@ -101,6 +101,17 @@ export enum TooltipKey {
     "The order of the files is the order of the cards after a merge.\n" +
     "Choosing files again replaces this list.\n" +
     "This button only loads the files. The Merge button builds the deck.",
+  IMPORTTEXT_MERGEBUTTON =
+    "Build one deck from the JSON files listed here.\n" +
+    "Cards stay in file order. Each card keeps its contents and gains a tag taken from its file name, so Search can find the cards from that file.\n" +
+    "The deck name and info are the fields above.\n" +
+    "This replaces the current deck.\n" +
+    "If a file name is not a legal tag, or that tag already exists, nothing is stored.",
+  IMPORTTEXT_MERGEDROP =
+    "Drop one or more JSON deck files here.\n" +
+    "The drop order is the order of the cards after a merge.\n" +
+    "A drop replaces the current file list.\n" +
+    "Dropping files does not merge them. The Merge button does that.",
 
   LOADDATA_TITLE =
     "In this page, you can import flashcard decks from your device " +

@@ -16,6 +16,28 @@
   padding-left: 1.2em;
 }
 
+.merge-drop-zone {
+  border: 2px dashed #ccc;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border 0.3s, background-color 0.3s;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  margin-top: 10px;
+}
+
+.merge-drop-zone:hover {
+  border-color: #333;
+  background-color: #f0f0f0;
+}
+
+.merge-drop-zone:active {
+  border-color: #007bff;
+  background-color: #e6f7ff;
+}
+
 
 /* Updated styling to match circulation page */
 .input-wrapper {

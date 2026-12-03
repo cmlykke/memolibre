@@ -128,6 +128,25 @@ export class ImportTextComponent {
     this.readMergeFiles(files);
   }
 
+  onMergeDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /**
+   * Replaces the chosen file list. Does not merge.
+   * A drop with no files leaves the current list alone.
+   */
+  onMergeFileDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const files = event.dataTransfer?.files;
+    if (!files || files.length === 0) {
+      return;
+    }
+    this.readMergeFiles(Array.from(files));
+  }
+
   /**
    * Replaces the chosen file list. Does not merge and does not store a deck.
    * The list is mergeable only when every text is a deck.

@@ -407,3 +407,89 @@ describe('ImportTextComponent.mergeDecks', () => {
     });
   });
 });
+
+describe('ImportTextComponent merge drop', () => {
+  const originalFileReader = globalThis.FileReader;
+
+  beforeEach(() => {
+    class ImmediateFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      readAsText(): void {
+        this.result = deckText('Source');
+        this.onload?.();
+      }
+    }
+    (globalThis as unknown as { FileReader: typeof ImmediateFileReader }).FileReader = ImmediateFileReader;
+  });
+
+  afterEach(() => {
+    globalThis.FileReader = originalFileReader;
+  });
+
+  function dropFiles(component: ImportTextComponent, names: string[]): DragEvent {
+    const files = names.map(name => ({ name }) as File);
+    const event = {
+      preventDefault: jest.fn(),
+      stopPropagation: jest.fn(),
+      dataTransfer: { files },
+    } as unknown as DragEvent;
+    component.onMergeFileDrop(event);
+    return event;
+  }
+
+  it('keeps two dropped file names in order and leaves the open deck', () => {
+    const service = new GlobalStateService();
+    service.createNewDeckState('## Front one\n### Back one', 'My Deck', '');
+    const component = new ImportTextComponent(service);
+    const merge = jest.spyOn(service, 'mergeDecksState');
+
+    dropFiles(component, ['animals.json', 'plants.json']);
+
+    expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
+    expect(component.mergeFilesReady).toBe(true);
+    expect(service.getFlashCardDeck()?.deckName).toBe('My Deck');
+    expect(service.getFlashCardDeck()?.cards.map(card => card.frontSide)).toEqual(['Front one']);
+    expect(merge).not.toHaveBeenCalled();
+  });
+
+  it('replaces a list already stored by receiveMergeFileTexts', () => {
+    const service = new GlobalStateService();
+    const component = new ImportTextComponent(service);
+    component.receiveMergeFileTexts([
+      { fileName: 'one.json', text: deckText('One') },
+    ]);
+
+    dropFiles(component, ['two.json', 'three.json']);
+
+    expect(component.selectedMergeFileNames).toEqual(['two.json', 'three.json']);
+    expect(component.mergeFilesReady).toBe(true);
+  });
+
+  it('leaves the current names and ready flag when the drop has no files', () => {
+    const service = new GlobalStateService();
+    const component = new ImportTextComponent(service);
+    component.receiveMergeFileTexts([
+      { fileName: 'animals.json', text: deckText('Animals') },
+    ]);
+
+    dropFiles(component, []);
+
+    expect(component.selectedMergeFileNames).toEqual(['animals.json']);
+    expect(component.mergeFilesReady).toBe(true);
+  });
+
+  it('calls preventDefault while a file is dragged over the zone', () => {
+    const component = new ImportTextComponent(new GlobalStateService());
+    const event = {
+      preventDefault: jest.fn(),
+      stopPropagation: jest.fn(),
+    } as unknown as DragEvent;
+
+    component.onMergeDragOver(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+  });
+});

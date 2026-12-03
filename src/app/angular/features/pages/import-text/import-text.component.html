@@ -55,13 +55,18 @@
       />
     </div>
     <div class="button-wrapper">
-      <button class="button" (click)="mergeDecks()">
+      <button class="button" (click)="mergeDecks()" [class.with-tooltip]="showTooltips">
         Merge
+        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_MERGEBUTTON">?</span>
       </button>
     </div>
     <ul class="merge-file-list" *ngIf="selectedMergeFileNames.length > 0">
       <li *ngFor="let name of selectedMergeFileNames">{{ name }}</li>
     </ul>
+    <div class="merge-drop-zone" (dragover)="onMergeDragOver($event)" (drop)="onMergeFileDrop($event)">
+      <p>Drag and drop JSON files here</p>
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_MERGEDROP">?</span>
+    </div>
   </div>
 
   <!-- Text field to input deck content -->
