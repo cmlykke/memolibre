@@ -75,6 +75,7 @@ export class FlashCardDeckMerge {
       }
       fileTags.push({ source, key });
     }
+    errors.push(...this.sharedSideErrors(sources));
     if (errors.length !== 0) {
       return [null, errors];
     }
@@ -195,6 +196,66 @@ export class FlashCardDeckMerge {
       }
     }
     return errors;
+  }
+
+  /**
+   * A trimmed front is compared only with other fronts, and a trimmed back
+   * only with other backs. An empty side is not a shared value. Cat and cat
+   * are different. Each shared value is reported, and the deck is not stored.
+   */
+  private static sharedSideErrors(sources: DeckMergeSource[]): string[] {
+    return [
+      ...this.sharedTextErrors(sources, 'front'),
+      ...this.sharedTextErrors(sources, 'back'),
+    ];
+  }
+
+  private static sharedTextErrors(
+    sources: DeckMergeSource[],
+    side: 'front' | 'back',
+  ): string[] {
+    const filesForText = new Map<string, string[]>();
+    const repeatedIn = new Map<string, string[]>();
+
+    for (const source of sources) {
+      const counts = new Map<string, number>();
+      for (const card of source.deck.cards ?? []) {
+        const text = this.sideText(card, side);
+        if (!text) {
+          continue;
+        }
+        counts.set(text, (counts.get(text) ?? 0) + 1);
+      }
+      for (const [text, count] of counts) {
+        const files = filesForText.get(text) ?? [];
+        files.push(source.fileName);
+        filesForText.set(text, files);
+        if (count > 1) {
+          const repeated = repeatedIn.get(text) ?? [];
+          repeated.push(source.fileName);
+          repeatedIn.set(text, repeated);
+        }
+      }
+    }
+
+    const errors: string[] = [];
+    for (const [text, files] of filesForText) {
+      for (const fileName of repeatedIn.get(text) ?? []) {
+        errors.push(`File "${fileName}" has the ${side} "${text}" on more than one card.`);
+      }
+      for (let index = 1; index < files.length; index++) {
+        errors.push(`Files "${files[0]}" and "${files[index]}" both have the ${side} "${text}".`);
+      }
+    }
+    return errors;
+  }
+
+  private static sideText(card: FlashCard, side: 'front' | 'back'): string {
+    const value = side === 'front' ? card?.frontSide : card?.backSide;
+    if (typeof value !== 'string') {
+      return '';
+    }
+    return value.trim();
   }
 
   private static isSafeInteger(value: unknown): value is number {

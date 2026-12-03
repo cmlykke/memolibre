@@ -248,7 +248,7 @@ function oneCardFile(fileName: string, front: string): { fileName: string; text:
       deckInfo: '',
       settings: {},
       tags: {},
-      cards: [{ cardNumber: 1, frontSide: front, backSide: 'back' }],
+      cards: [{ cardNumber: 1, frontSide: front, backSide: `back of ${front}` }],
     }),
   };
 }

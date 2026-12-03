@@ -88,7 +88,7 @@ function mergeCard(cardNumber: number, frontSide: string): FlashCard {
     cardNumber,
     cardName: '',
     frontSide,
-    backSide: 'back',
+    backSide: `back ${cardNumber} of ${frontSide}`,
     primaryInfo: '',
     secondaryInfo: '',
     notableCards: [],
@@ -206,6 +206,24 @@ describe('GlobalStateService.mergeDecksState', () => {
     expect(deck?.deckName).toBe('My Deck');
     expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
   });
+
+  it('leaves the previous deck in place when two files share a front', () => {
+    service.createNewDeckState(minimalContent, 'My Deck', '');
+    const animals = mergeSource('animals.json', ['cat']);
+    const plants = mergeSource('plants.json', ['cat']);
+    animals.deck.cards[0].backSide = 'meow';
+    plants.deck.cards[0].backSide = 'purr';
+
+    const result = service.mergeDecksState('Biology', '', [animals, plants]);
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'Files "animals.json" and "plants.json" both have the front "cat".',
+    });
+    expect(deck?.deckName).toBe('My Deck');
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
+  });
 });
 
 function startedCard(overrides: Partial<FlashCard> = {}): FlashCard {
@@ -308,6 +326,53 @@ describe('GlobalStateService.startDeckWithCard', () => {
       'Capital of Australia',
       'Capital of France',
     ]);
+  });
+
+  it('refuses a duplicate front, including when the new card uses an existing number', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+
+    const result = service.addCard(startedCard({
+      cardNumber: 1,
+      frontSide: '  Capital of Australia  ',
+      backSide: 'Sydney',
+    }));
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: false, error: 'Front side already exists on another card.' });
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Capital of Australia']);
+    expect(deck?.cards.map(card => card.backSide)).toEqual(['Canberra']);
+  });
+
+  it('refuses a duplicate back, including when the new card uses an existing number', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+
+    const result = service.addCard(startedCard({
+      cardNumber: 1,
+      frontSide: 'Capital of France',
+      backSide: '  Canberra  ',
+    }));
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: false, error: 'Back side already exists on another card.' });
+    expect(deck?.cards.map(card => card.frontSide)).toEqual(['Capital of Australia']);
+    expect(deck?.cards.map(card => card.backSide)).toEqual(['Canberra']);
+  });
+
+  it('reports a duplicate front and a duplicate back together', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+
+    const result = service.addCard(startedCard({
+      cardNumber: 2,
+      frontSide: 'Capital of Australia',
+      backSide: 'Canberra',
+    }));
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'Front side already exists on another card.\nBack side already exists on another card.',
+    });
+    expect(deck?.cards).toHaveLength(1);
   });
 
   it('registers a new legal tag, keeps an existing description, and skips a tag the text format cannot read', () => {

@@ -224,6 +224,78 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(errors).toEqual(['File "animals.json" has repeated card number 2.']);
   });
 
+  it('returns no deck when one file has the same front on two cards', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'cat', backSide: 'one' }),
+        card({ cardNumber: 2, frontSide: '  cat  ', backSide: 'two' }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" has the front "cat" on more than one card.',
+    ]);
+  });
+
+  it('returns no deck when one file has the same back on two cards', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'cat', backSide: 'tail' }),
+        card({ cardNumber: 2, frontSide: 'dog', backSide: '  tail  ' }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" has the back "tail" on more than one card.',
+    ]);
+  });
+
+  it('returns no deck when two files share a front', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'cat', backSide: 'one' }),
+      ]),
+      source('plants.json', [
+        card({ cardNumber: 1, frontSide: 'cat', backSide: 'two' }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'Files "animals.json" and "plants.json" both have the front "cat".',
+    ]);
+  });
+
+  it('returns no deck when two files share a back', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'cat', backSide: 'leaf' }),
+      ]),
+      source('plants.json', [
+        card({ cardNumber: 1, frontSide: 'oak', backSide: 'leaf' }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'Files "animals.json" and "plants.json" both have the back "leaf".',
+    ]);
+  });
+
+  it('keeps Cat and cat as different fronts', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 1, frontSide: 'Cat', backSide: 'one' }),
+        card({ cardNumber: 2, frontSide: 'cat', backSide: 'two' }),
+      ]),
+    ]);
+
+    expect(errors).toEqual([]);
+    expect(deck?.cards.map(entry => entry.frontSide)).toEqual(['Cat', 'cat']);
+  });
+
   it('returns no deck when a notable entry is a word', () => {
     const broken = card({ cardNumber: 4, frontSide: 'cat' });
     (broken as { notableCards: unknown }).notableCards = ['x'];

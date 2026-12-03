@@ -31,10 +31,20 @@ export class FlashCardDeckAddRemoveCard {
   // Add a new card at a specified card number, shifting existing cards as needed
   public static addCard(deck: FlashCardDeck, newCard: FlashCard): Result<FlashCardDeck, string> {
     try {
-      // Check if frontSide is unique and non-empty
       const trimmedFrontSide = newCard.frontSide.trim();
-      if (!trimmedFrontSide || deck.cards.some(card => card.frontSide.trim() === trimmedFrontSide && card.cardNumber !== newCard.cardNumber)) {
+      if (!trimmedFrontSide) {
         return { ok: false, error: 'Front side must be unique and non-empty' };
+      }
+      const collisions: string[] = [];
+      if (deck.cards.some(card => card.frontSide.trim() === trimmedFrontSide)) {
+        collisions.push('Front side already exists on another card.');
+      }
+      const trimmedBackSide = newCard.backSide.trim();
+      if (trimmedBackSide && deck.cards.some(card => card.backSide.trim() === trimmedBackSide)) {
+        collisions.push('Back side already exists on another card.');
+      }
+      if (collisions.length > 0) {
+        return { ok: false, error: collisions.join('\n') };
       }
 
       // Insert the new card and shift existing cards
