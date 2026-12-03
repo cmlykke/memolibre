@@ -1,6 +1,10 @@
 <div class="container">
 
-  <p class="deck-summary">{{ deckStatus }}</p>
+  <p class="deck-summary title-wrapper" *ngIf="!deckOpen">
+    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.ADDREMOVE_STARTSTATUS">?</span>
+    {{ deckStatus }}
+  </p>
+  <p class="deck-summary" *ngIf="deckOpen">{{ deckStatus }}</p>
 
   <div class="top-buttons-container">
     <button class="button" (click)="onAddCard()" [class.with-tooltip]="showTooltips">Add card
@@ -12,15 +16,28 @@
   </div>
 
   <div class="input-wrapper">
-    <input [(ngModel)]="deckNameInput" placeholder="Enter new deck name" />
+    <input
+      [(ngModel)]="deckNameInput"
+      placeholder="Enter new deck name"
+      [class.input-with-tooltip]="showTooltips"
+    />
+    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.ADDREMOVE_DECKNAME">?</span>
   </div>
 
   <div class="input-wrapper" *ngIf="deckOpen">
-    <button class="button" (click)="onUpdateDeckName()">Update deck name</button>
+    <button class="button" (click)="onUpdateDeckName()" [class.with-tooltip]="showTooltips">
+      Update deck name
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.ADDREMOVE_UPDATENAME">?</span>
+    </button>
   </div>
 
   <div class="input-wrapper" *ngIf="!deckOpen">
-    <input [(ngModel)]="deckInfoInput" placeholder="Enter new deck info" />
+    <input
+      [(ngModel)]="deckInfoInput"
+      placeholder="Enter new deck info"
+      [class.input-with-tooltip]="showTooltips"
+    />
+    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.ADDREMOVE_DECKINFO">?</span>
   </div>
 
   <div class="input-wrapper" *ngIf="deckOpen">
@@ -28,7 +45,10 @@
       <mat-label>Delete Cards (e.g., "239-435" or "234,345,456")</mat-label>
       <input matInput [(ngModel)]="deleteCardInput" placeholder="Enter card numbers to delete">
     </mat-form-field>
-    <button class="button" (click)="onDelete()">Delete</button>
+    <button class="button" (click)="onDelete()" [class.with-tooltip]="showTooltips">
+      Delete
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.ADDREMOVE_DELETE">?</span>
+    </button>
   </div>
 
   <div class="title-wrapper">

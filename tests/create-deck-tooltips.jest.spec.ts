@@ -22,6 +22,25 @@ describe('Load page Download TXT tooltip', () => {
   });
 });
 
+describe('Add/Remove Card start-deck tooltips', () => {
+  it('says the first card starts the deck and points a long deck at Import Text', () => {
+    const title = TooltipKey.ADDREMOVE_TITLE;
+    expect(title).toContain('first card');
+    expect(title).toContain('starts the deck');
+    expect(title).toContain('Import Text');
+  });
+
+  it('explains the deck name, deck info, rename, delete, and the empty-deck status', () => {
+    expect(TooltipKey.ADDREMOVE_DECKNAME).toContain('Untitled deck');
+    expect(TooltipKey.ADDREMOVE_DECKNAME).toContain('renames');
+    expect(TooltipKey.ADDREMOVE_DECKINFO.length).toBeGreaterThan(0);
+    expect(TooltipKey.ADDREMOVE_UPDATENAME.length).toBeGreaterThan(0);
+    expect(TooltipKey.ADDREMOVE_DELETE.length).toBeGreaterThan(0);
+    expect(TooltipKey.ADDREMOVE_STARTSTATUS.length).toBeGreaterThan(0);
+    expect(new TooltipService().getTooltip(TooltipKey.ADDREMOVE_DECKNAME)).toBe(TooltipKey.ADDREMOVE_DECKNAME);
+  });
+});
+
 describe('Create Deck merge tooltips', () => {
   it('explains Select JSON', () => {
     expect(TooltipKey.CREATEDECK_MERGESELECT).toBe(

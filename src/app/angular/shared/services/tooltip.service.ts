@@ -16,16 +16,28 @@ export enum TooltipKey {
     "This number shows the current circulation value of the card - " +
     "higher values mean the card will appear less frequently",
   CIRCULATION_LIST = "View and manage all cards with their circulation values",
-  ADDREMOVE_UPDATE = "Save changes made to this card",
-  ADDREMOVE_CLEAR = "Clear all input fields and reset the form",
+  ADDREMOVE_UPDATE =
+    "Add this card. The first card starts the deck. Later cards are added to the open deck.",
+  ADDREMOVE_CLEAR = "Clear the card fields. The deck name and deck info stay.",
   ADDREMOVE_TITLE =
-    "In this page, you can add new flashcards or delete existing ones in your deck.\n\n" +
+    "The first card starts the deck. Later cards are added here.\n" +
+    "A long deck can be pasted on Import Text.\n\n" +
     "Card Numbering:\n" +
     "• The Card Number field defaults to the next available number.\n" +
     "• You can insert cards at any position by entering a different number.\n" +
     "• Cards are always renumbered sequentially after adding or deleting.\n" +
     "• It is not possible to edit an existing card from this page.\n" +
     "Instead, find the card in the search page and edit it there.",
+  ADDREMOVE_DECKNAME =
+    "A blank name at the start becomes \"Untitled deck\". " +
+    "After the deck exists, this same field renames it.",
+  ADDREMOVE_DECKINFO =
+    "Info for the new deck. It is stored when the first card starts the deck.",
+  ADDREMOVE_UPDATENAME = "Save the name typed in the deck name field.",
+  ADDREMOVE_DELETE =
+    "Delete the card numbers in the box. Use a range such as 239-435, or a list such as 234,345,456.",
+  ADDREMOVE_STARTSTATUS =
+    "No deck is open. The next card you add starts the deck.",
   CREATEDECK_TITLE =
     "In this page, you can create new flashcard decks " +
     "to organize different subjects or topics",
