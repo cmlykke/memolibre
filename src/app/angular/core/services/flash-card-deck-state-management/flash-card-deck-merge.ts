@@ -181,7 +181,13 @@ export class FlashCardDeckMerge {
       }
       const reported = new Set<number>();
       for (const entry of notable) {
-        if (typeof entry !== 'number' || !Number.isFinite(entry) || present.has(entry) || reported.has(entry)) {
+        if (!this.isSafeInteger(entry)) {
+          errors.push(
+            `File "${fileName}"${onCard} has notable card ${this.notableEntryLabel(entry)}, which is not an integer.`,
+          );
+          continue;
+        }
+        if (present.has(entry) || reported.has(entry)) {
           continue;
         }
         reported.add(entry);
@@ -189,6 +195,17 @@ export class FlashCardDeckMerge {
       }
     }
     return errors;
+  }
+
+  private static isSafeInteger(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value);
+  }
+
+  private static notableEntryLabel(entry: unknown): string {
+    if (typeof entry === 'string') {
+      return `"${entry}"`;
+    }
+    return String(entry);
   }
 
   private static cardNumberErrors(fileName: string, cards: FlashCard[]): string[] {

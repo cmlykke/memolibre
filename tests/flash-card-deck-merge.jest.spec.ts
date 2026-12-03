@@ -224,6 +224,33 @@ describe('FlashCardDeckMerge.merge', () => {
     expect(errors).toEqual(['File "animals.json" has repeated card number 2.']);
   });
 
+  it('returns no deck when a notable entry is a word', () => {
+    const broken = card({ cardNumber: 4, frontSide: 'cat' });
+    (broken as { notableCards: unknown }).notableCards = ['x'];
+
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [broken]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" on card 4 has notable card "x", which is not an integer.',
+    ]);
+  });
+
+  it('returns no deck when a notable entry is a fraction', () => {
+    const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
+      source('animals.json', [
+        card({ cardNumber: 4, frontSide: 'cat', notableCards: [1.5] }),
+      ]),
+    ]);
+
+    expect(deck).toBeNull();
+    expect(errors).toEqual([
+      'File "animals.json" on card 4 has notable card 1.5, which is not an integer.',
+    ]);
+  });
+
   it('returns no deck when a notable number is not a card in the same file', () => {
     const [deck, errors] = FlashCardDeckMerge.merge('Biology', '', [
       source('animals.json', [
