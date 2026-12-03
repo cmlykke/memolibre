@@ -81,11 +81,7 @@ export class ImportTextComponent {
   }
 
   updateDeckName(): void {
-    if (!this.newDeckName) {
-      this.resultMessage = 'Error: No new deckName exists.';
-      return;
-    }
-    const result = this.globalStateService.updateDeckNameState(this.newDeckName);
+    const result = this.globalStateService.updateDeckNameState(this.newDeckName ?? '');
     this.resultMessage = result.ok ? result.value : result.error;
   }
 

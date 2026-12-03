@@ -29,7 +29,7 @@ export enum TooltipKey {
     "• It is not possible to edit an existing card from this page.\n" +
     "Instead, find the card in the search page and edit it there.",
   ADDREMOVE_DECKNAME =
-    "A blank name at the start becomes \"Untitled deck\". " +
+    "A blank name is not stored. " +
     "After the deck exists, this same field renames it.",
   ADDREMOVE_DECKINFO =
     "Info for the new deck. It is stored when the first card starts the deck.",

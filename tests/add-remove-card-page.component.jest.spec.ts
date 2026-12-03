@@ -136,10 +136,10 @@ describe('AddRemoveCardPageComponent', () => {
     expect(service.getFlashCardDeck()?.deckName).toBe('History');
     expect(component.deckStatus).toBe('History has 1 card.');
 
-    component.deckNameInput = '';
+    component.deckNameInput = '   ';
     component.onUpdateDeckName();
 
-    expect(component.resultMessage).toBe('Error: No new deckName exists.');
+    expect(component.resultMessage).toBe('Deck name is required.');
     expect(service.getFlashCardDeck()?.deckName).toBe('History');
   });
 

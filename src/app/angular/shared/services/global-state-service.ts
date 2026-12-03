@@ -286,15 +286,16 @@ export class GlobalStateService {
   }
 
   updateDeckNameState(updatedDeckName: string): Result<string, string> {
-    if (!updatedDeckName) {
-      return { ok: false, error: 'Error: No new deckName exists.' };
+    const name = updatedDeckName.trim();
+    if (!name) {
+      return { ok: false, error: 'Deck name is required.' };
     }
     const currentDeck = this.getFlashCardDeck();
     if (!currentDeck) {
       return { ok: false, error: 'Error: No flashcard deck exists to update.' };
     }
     try {
-      const updatedDeck = FlashCardDeckUpdate.editDeckName(updatedDeckName, currentDeck);
+      const updatedDeck = FlashCardDeckUpdate.editDeckName(name, currentDeck);
       this.setFlashCardDeck(updatedDeck, false);
       return { ok: true, value: 'updateFlashCardName successful' };
     } catch (error) {
@@ -390,7 +391,10 @@ export class GlobalStateService {
       return { ok: false, error: 'A deck is already open.' };
     }
 
-    const name = deckName.trim() || 'Untitled deck';
+    const name = deckName.trim();
+    if (!name) {
+      return { ok: false, error: 'Deck name is required.' };
+    }
     const info = deckInfo.trim();
     const emptyDeck: FlashCardDeck = {
       deckName: name,

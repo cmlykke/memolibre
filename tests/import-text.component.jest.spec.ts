@@ -139,6 +139,17 @@ describe('ImportTextComponent deck name and info', () => {
     expect(component.newDeckInfo).toBe('Places');
   });
 
+  it('stores a padded Update Deck Name as the trimmed name', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    component.newDeckName = '  Biology  ';
+
+    component.updateDeckName();
+
+    expect(service.getFlashCardDeck()?.deckName).toBe('Biology');
+    expect(component.newDeckName).toBe('Biology');
+    expect(component.newDeckInfo).toBe('Places');
+  });
+
   it('shows the stored name and info after a successful import', () => {
     const { service, component } = openComponent('Geography', 'Places');
     component.newDeckName = 'Capitals';

@@ -51,7 +51,9 @@ describe('Add/Remove Card start-deck tooltips', () => {
   });
 
   it('explains the deck name, deck info, rename, delete, and the empty-deck status', () => {
-    expect(TooltipKey.ADDREMOVE_DECKNAME).toContain('Untitled deck');
+    expect(TooltipKey.ADDREMOVE_DECKNAME).toBe(
+      'A blank name is not stored. After the deck exists, this same field renames it.',
+    );
     expect(TooltipKey.ADDREMOVE_DECKNAME).toContain('renames');
     expect(TooltipKey.ADDREMOVE_DECKINFO.length).toBeGreaterThan(0);
     expect(TooltipKey.ADDREMOVE_UPDATENAME.length).toBeGreaterThan(0);

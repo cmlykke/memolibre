@@ -263,13 +263,11 @@ describe('GlobalStateService.startDeckWithCard', () => {
     expect(deck?.settings['app-settings']).toEqual(FlashCardDeckAppSettings.defaultSettings());
   });
 
-  it('stores a blank name as Untitled deck', () => {
+  it('refuses a blank name and stores no deck', () => {
     const result = service.startDeckWithCard('   ', '', startedCard());
-    const deck = service.getFlashCardDeck();
 
-    expect(result.ok).toBe(true);
-    expect(deck?.deckName).toBe('Untitled deck');
-    expect(deck?.deckInfo).toBe('');
+    expect(result).toEqual({ ok: false, error: 'Deck name is required.' });
+    expect(service.getFlashCardDeck()).toBeNull();
   });
 
   it('refuses a card the add-card function rejects and stores nothing', () => {
