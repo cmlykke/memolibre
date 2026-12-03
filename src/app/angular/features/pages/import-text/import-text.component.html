@@ -2,7 +2,7 @@
 <div class="container">
 
   <div class="title-wrapper">
-    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_TITLE">?</span>
+    <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_TITLE">?</span>
     <h2>Import Text</h2>
   </div>
 
@@ -10,7 +10,7 @@
     <div class="button-wrapper">
       <button class="button" (click)="updateDeckName()" [class.with-tooltip]="showTooltips">
         Update Deck Name
-        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_NEWNAMEBUTTON">?</span>
+        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_NEWNAMEBUTTON">?</span>
       </button>
     </div>
   </div>
@@ -18,32 +18,32 @@
   <div class="input-container">
     <div class="input-wrapper">
       <input [(ngModel)]="newDeckName" placeholder="Enter new deck name" [class.input-with-tooltip]="showTooltips" />
-      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_NEWNAMEFIELD">?</span>
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_NEWNAMEFIELD">?</span>
     </div>
   </div>
 
   <div class="input-container">
     <div class="input-wrapper">
-      <input [(ngModel)]="newInfoName" placeholder="Enter new deck info" [class.input-with-tooltip]="showTooltips" />
-      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_NEWINFOFIELD">?</span>
+      <input [(ngModel)]="newDeckInfo" placeholder="Enter new deck info" [class.input-with-tooltip]="showTooltips" />
+      <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_NEWINFOFIELD">?</span>
     </div>
   </div>
 
-  <!-- CreateDeck Button -->
-  <div class="create-deck-container">
+  <!-- Import deck button -->
+  <div class="import-text-container">
     <div class="button-wrapper">
-      <button class="button" (click)="createDeck()" [class.with-tooltip]="showTooltips">
+      <button class="button" (click)="importDeck()" [class.with-tooltip]="showTooltips">
         Import deck
-        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_CREATEDECKBUTTON">?</span>
+        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_IMPORTBUTTON">?</span>
       </button>
     </div>
   </div>
 
-  <div class="create-deck-container">
+  <div class="import-text-container">
     <div class="button-wrapper">
       <button class="button" (click)="mergeFileInput.click()" [class.with-tooltip]="showTooltips">
         Select JSON
-        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_MERGESELECT">?</span>
+        <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.IMPORTTEXT_MERGESELECT">?</span>
       </button>
       <input
         #mergeFileInput
@@ -68,7 +68,7 @@
 
       <textarea
         #deckTextarea
-        class="create-deck-input"
+        class="import-text-input"
         [(ngModel)]="newDeckContent"
         (input)="onDeckContentChange(newDeckContent)"
         (scroll)="syncLineNumberScroll()"
@@ -81,11 +81,11 @@
         *ngIf="showTooltips"
         class="tooltip-icon tooltip-icon--textarea"
         appTooltip
-        [tooltipKey]="TooltipKey.CREATEDECK_CREATEDECKFIELD"
+        [tooltipKey]="TooltipKey.IMPORTTEXT_TEXTFIELD"
       >?</span>
     </div>
 
-    <!-- Result / error message area (for Create Deck + Update Deck Name) -->
+    <!-- Result / error message area (for Import deck + Update Deck Name) -->
     <p
       *ngIf="resultMessage"
       class="deck-status"

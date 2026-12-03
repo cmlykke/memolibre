@@ -149,7 +149,7 @@ describe('AddRemoveCardPageComponent', () => {
       'utf8',
     );
     const importText = readFileSync(
-      join(__dirname, '../src/app/angular/features/pages/create-deck-component/create-deck-component.component.html'),
+      join(__dirname, '../src/app/angular/features/pages/import-text/import-text.component.html'),
       'utf8',
     );
     const css = readFileSync(join(__dirname, '../src/styles.css'), 'utf8');

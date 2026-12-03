@@ -38,15 +38,15 @@ export enum TooltipKey {
     "Delete the card numbers in the box. Use a range such as 239-435, or a list such as 234,345,456.",
   ADDREMOVE_STARTSTATUS =
     "No deck is open. The next card you add starts the deck.",
-  CREATEDECK_TITLE =
+  IMPORTTEXT_TITLE =
     "This page imports a deck written with # markers and a //// glossary. " +
     "To type cards one at a time, open Add/Remove Card.",
-  CREATEDECK_NEWNAMEBUTTON = "Click to rename your current deck",
-  CREATEDECK_NEWNAMEFIELD = "Enter a new name for your deck",
-  CREATEDECK_NEWINFOFIELD = "Enter info/description for your new deck",
-  CREATEDECK_CREATEDECKBUTTON =
+  IMPORTTEXT_NEWNAMEBUTTON = "Click to rename your current deck",
+  IMPORTTEXT_NEWNAMEFIELD = "Enter a new name for your deck",
+  IMPORTTEXT_NEWINFOFIELD = "Enter info/description for your new deck",
+  IMPORTTEXT_IMPORTBUTTON =
     "Import the deck written in the text box. This replaces the open deck.",
-  CREATEDECK_CREATEDECKFIELD =
+  IMPORTTEXT_TEXTFIELD =
     "Paste your deck content here using these rules:\n" +
     "\n" +
     "Card boundaries:\n" +
@@ -96,7 +96,7 @@ export enum TooltipKey {
     "About the geography tag.\n" +
     "//// countries\n" +
     "About the countries tag.",
-  CREATEDECK_MERGESELECT =
+  IMPORTTEXT_MERGESELECT =
     "Choose one or more deck files in the JSON shape the Load page accepts.\n" +
     "The order of the files is the order of the cards after a merge.\n" +
     "Choosing files again replaces this list.\n" +

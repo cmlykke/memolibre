@@ -3,7 +3,7 @@
   margin-bottom: 20px;
 }
 
-.create-deck-container {
+.import-text-container {
   margin-bottom: 20px;
 }
 
@@ -85,7 +85,7 @@ input {
   height: 1lh;
 }
 
-.create-deck-input {
+.import-text-input {
   width: 100%;
   min-height: 100px;
 
@@ -111,7 +111,7 @@ input {
 
 @media (max-width: 768px) {
   input,
-  .create-deck-input {
+  .import-text-input {
     width: 90%;
   }
 }

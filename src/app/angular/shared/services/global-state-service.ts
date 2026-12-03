@@ -285,7 +285,7 @@ export class GlobalStateService {
     return { ...deck, settings: normalizedSettings };
   }
 
-  updateFlashCardNameState(updatedDeckName: string): Result<string, string> {
+  updateDeckNameState(updatedDeckName: string): Result<string, string> {
     if (!updatedDeckName) {
       return { ok: false, error: 'Error: No new deckName exists.' };
     }

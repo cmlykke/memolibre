@@ -21,23 +21,23 @@ jest.mock('@angular/forms', () => ({
   FormsModule: class FormsModule {},
 }));
 
-import { CreateDeckComponent } from '../src/app/angular/features/pages/create-deck-component/create-deck-component.component';
+import { ImportTextComponent } from '../src/app/angular/features/pages/import-text/import-text.component';
 import { GlobalStateService } from '../src/app/angular/shared/services/global-state-service';
 
-describe('CreateDeckComponent.createDeck', () => {
+describe('ImportTextComponent.importDeck', () => {
   let service: GlobalStateService;
-  let component: CreateDeckComponent;
+  let component: ImportTextComponent;
 
   beforeEach(() => {
     service = new GlobalStateService();
-    component = new CreateDeckComponent(service);
+    component = new ImportTextComponent(service);
   });
 
   it('shows the missing-name message from createNewDeck', () => {
     component.newDeckName = '   ';
     component.newDeckContent = '### back';
 
-    component.createDeck();
+    component.importDeck();
 
     expect(component.resultMessage).toBe('Deck name is required.');
     expect(service.getState().practiceSession.deck).toBeNull();
@@ -47,7 +47,7 @@ describe('CreateDeckComponent.createDeck', () => {
     component.newDeckName = 'My Deck';
     component.newDeckContent = '  \n\t';
 
-    component.createDeck();
+    component.importDeck();
 
     expect(component.resultMessage).toBe('Please enter deck content.');
     expect(service.getState().practiceSession.deck).toBeNull();
@@ -57,7 +57,7 @@ describe('CreateDeckComponent.createDeck', () => {
     component.newDeckName = 'My Deck';
     component.newDeckContent = '\n## same\n### one\n\n## same\n### two';
 
-    component.createDeck();
+    component.importDeck();
 
     expect(component.resultMessage).toBe('Line 5: Duplicate ## content');
     expect(service.getState().practiceSession.deck).toBeNull();
@@ -67,7 +67,7 @@ describe('CreateDeckComponent.createDeck', () => {
     component.newDeckName = 'My Deck';
     component.newDeckContent = ' ## front\n### back';
 
-    component.createDeck();
+    component.importDeck();
 
     expect(component.resultMessage).toBe(
       'Line 1: text before the first section\n' +
@@ -87,13 +87,13 @@ function deckText(deckName: string): string {
   });
 }
 
-describe('CreateDeckComponent.receiveMergeFileTexts', () => {
+describe('ImportTextComponent.receiveMergeFileTexts', () => {
   let service: GlobalStateService;
-  let component: CreateDeckComponent;
+  let component: ImportTextComponent;
 
   beforeEach(() => {
     service = new GlobalStateService();
-    component = new CreateDeckComponent(service);
+    component = new ImportTextComponent(service);
   });
 
   it('shows two selected files in the given order', () => {

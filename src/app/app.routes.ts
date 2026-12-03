@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import {CreateDeckComponent} from './angular/features/pages/create-deck-component/create-deck-component.component';
+import {ImportTextComponent} from './angular/features/pages/import-text/import-text.component';
 import {LoadUserDataComponent} from './angular/features/pages/load-user-data/load-user-data.component';
 import {PracticePageComponent} from './angular/features/pages/practice-page/practice-page.component';
 import {AppSettingsComponent} from './angular/features/pages/app-settings/app-settings.component';
@@ -30,7 +30,7 @@ export const routes: Routes = [{
   component: ManageCirculationPageComponent
 }, {
   path: 'create-deck',
-  component: CreateDeckComponent
+  component: ImportTextComponent
 }, {
   path: 'add-remove-card',
   component: AddRemoveCardPageComponent

@@ -8,17 +8,17 @@ import { FlashCardDeckJson } from '../../../core/services/flash-card-deck-state-
 import { DeckMergeSource } from '../../../core/services/flash-card-deck-state-management/flash-card-deck-merge';
 
 @Component({
-  selector: 'app-create-deck-component',
+  selector: 'app-import-text',
   imports: [CommonModule, FormsModule, TooltipDirective],
-  templateUrl: './create-deck-component.component.html',
-  styleUrls: ['./create-deck-component.component.css'],
+  templateUrl: './import-text.component.html',
+  styleUrls: ['./import-text.component.css'],
   standalone: true,
 })
-export class CreateDeckComponent {
+export class ImportTextComponent {
   resultMessage: string = '';
   deckName: string | null = null;
   newDeckName: string | null = null;
-  newInfoName: string | null = null;
+  newDeckInfo: string | null = null;
   newDeckContent: string = '';
   showTooltips: boolean = true; // Default to true
 
@@ -42,7 +42,7 @@ export class CreateDeckComponent {
       this.deckName = deck ? deck.deckName : null;
       if (deck) {
         this.newDeckName = deck.deckName;
-        this.newInfoName = deck.deckInfo ?? '';
+        this.newDeckInfo = deck.deckInfo ?? '';
       }
     });
 
@@ -74,15 +74,15 @@ export class CreateDeckComponent {
       this.resultMessage = 'Error: No new deckName exists.';
       return;
     }
-    const result = this.globalStateService.updateFlashCardNameState(this.newDeckName);
+    const result = this.globalStateService.updateDeckNameState(this.newDeckName);
     this.resultMessage = result.ok ? result.value : result.error;
   }
 
-  createDeck(): void {
+  importDeck(): void {
     const result = this.globalStateService.createNewDeckState(
       this.newDeckContent,
       this.newDeckName ?? '',
-      this.newInfoName ?? '',
+      this.newDeckInfo ?? '',
     );
     this.resultMessage = result.ok ? result.value : result.error;
   }

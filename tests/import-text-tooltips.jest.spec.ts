@@ -6,9 +6,9 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { TooltipKey, TooltipService } from '../src/app/angular/shared/services/tooltip.service';
 
-describe('Create Deck format tooltip', () => {
+describe('Import Text format tooltip', () => {
   it('describes card numbers and notable cards', () => {
-    const text = TooltipKey.CREATEDECK_CREATEDECKFIELD;
+    const text = TooltipKey.IMPORTTEXT_TEXTFIELD;
     expect(text).toContain('#######');
     expect(text).toContain('########');
     expect(text).not.toContain('7 or more');
@@ -22,7 +22,7 @@ describe('Import Text page name', () => {
   });
 
   it('points the heading tooltip at Add/Remove Card and the glossary', () => {
-    const title = TooltipKey.CREATEDECK_TITLE;
+    const title = TooltipKey.IMPORTTEXT_TITLE;
     expect(title).toContain('Add/Remove Card');
     expect(title).toContain('////');
   });
@@ -61,9 +61,9 @@ describe('Add/Remove Card start-deck tooltips', () => {
   });
 });
 
-describe('Create Deck merge tooltips', () => {
+describe('Import Text merge tooltips', () => {
   it('explains Select JSON', () => {
-    expect(TooltipKey.CREATEDECK_MERGESELECT).toBe(
+    expect(TooltipKey.IMPORTTEXT_MERGESELECT).toBe(
       'Choose one or more deck files in the JSON shape the Load page accepts.\n' +
       'The order of the files is the order of the cards after a merge.\n' +
       'Choosing files again replaces this list.\n' +

@@ -86,7 +86,7 @@ export class AddRemoveCardPageComponent implements OnInit {
   }
 
   onUpdateDeckName(): void {
-    const result = this.globalStateService.updateFlashCardNameState(this.deckNameInput);
+    const result = this.globalStateService.updateDeckNameState(this.deckNameInput);
     this.resultMessage = result.ok ? result.value : result.error;
   }
 
