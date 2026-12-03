@@ -27,6 +27,8 @@ export class ImportTextComponent {
   selectedMergeFiles: DeckMergeSource[] = [];
   mergeFilesReady = false;
   private mergeReadGeneration = 0;
+  private appliedDeckName: string | null = null;
+  private appliedDeckInfo: string | null = null;
 
   @ViewChild('deckTextarea') deckTextarea?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('lineGutter') lineGutter?: ElementRef<HTMLDivElement>;
@@ -40,9 +42,17 @@ export class ImportTextComponent {
     this.globalStateService.practiceState$.subscribe((state: PracticeSessionState) => {
       const deck = state.deck;
       this.deckName = deck ? deck.deckName : null;
-      if (deck) {
+      if (!deck) {
+        this.appliedDeckName = null;
+        this.appliedDeckInfo = null;
+        return;
+      }
+      const info = deck.deckInfo ?? '';
+      if (deck.deckName !== this.appliedDeckName || info !== this.appliedDeckInfo) {
         this.newDeckName = deck.deckName;
-        this.newDeckInfo = deck.deckInfo ?? '';
+        this.newDeckInfo = info;
+        this.appliedDeckName = deck.deckName;
+        this.appliedDeckInfo = info;
       }
     });
 

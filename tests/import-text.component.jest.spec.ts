@@ -87,6 +87,99 @@ function deckText(deckName: string): string {
   });
 }
 
+describe('ImportTextComponent deck name and info', () => {
+  const cardText = '## Front\n### Back';
+
+  function openComponent(name: string, info: string): { service: GlobalStateService; component: ImportTextComponent } {
+    const service = new GlobalStateService();
+    service.createNewDeckState(cardText, name, info);
+    return { service, component: new ImportTextComponent(service) };
+  }
+
+  it('shows the open deck name and info', () => {
+    const { component } = openComponent('Geography', 'Places');
+
+    expect(component.newDeckName).toBe('Geography');
+    expect(component.newDeckInfo).toBe('Places');
+  });
+
+  it('keeps a typed name and info when the text box changes', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    component.newDeckName = 'Capitals';
+    component.newDeckInfo = 'Cities';
+
+    component.onDeckContentChange('## Capital of France\n### Paris');
+
+    expect(component.newDeckName).toBe('Capitals');
+    expect(component.newDeckInfo).toBe('Cities');
+    expect(component.newDeckContent).toBe('## Capital of France\n### Paris');
+    expect(service.getFlashCardDeck()?.deckName).toBe('Geography');
+  });
+
+  it('does not refill the fields when the draft is saved from outside the form', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    component.newDeckName = 'Capitals';
+    component.newDeckInfo = 'Cities';
+
+    service.setProtoDeck('## Capital of France\n### Paris');
+
+    expect(component.newDeckName).toBe('Capitals');
+    expect(component.newDeckInfo).toBe('Cities');
+    expect(component.newDeckContent).toBe('## Capital of France\n### Paris');
+  });
+
+  it('follows the stored name after Update Deck Name', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    component.newDeckName = 'Capitals';
+
+    component.updateDeckName();
+
+    expect(service.getFlashCardDeck()?.deckName).toBe('Capitals');
+    expect(component.newDeckName).toBe('Capitals');
+    expect(component.newDeckInfo).toBe('Places');
+  });
+
+  it('shows the stored name and info after a successful import', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    component.newDeckName = 'Capitals';
+    component.newDeckInfo = 'Cities';
+    component.newDeckContent = '## Capital of France\n### Paris';
+
+    component.importDeck();
+
+    expect(service.getFlashCardDeck()?.deckName).toBe('Capitals');
+    expect(service.getFlashCardDeck()?.deckInfo).toBe('Cities');
+    expect(component.newDeckName).toBe('Capitals');
+    expect(component.newDeckInfo).toBe('Cities');
+  });
+
+  it('leaves the typed name and info in place when import fails', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    component.newDeckName = 'Capitals';
+    component.newDeckInfo = 'Cities';
+    component.newDeckContent = 'not a deck';
+
+    component.importDeck();
+
+    expect(service.getFlashCardDeck()?.deckName).toBe('Geography');
+    expect(service.getFlashCardDeck()?.deckInfo).toBe('Places');
+    expect(component.newDeckName).toBe('Capitals');
+    expect(component.newDeckInfo).toBe('Cities');
+  });
+
+  it('fills the fields from the next deck after the open deck is cleared', () => {
+    const { service, component } = openComponent('Geography', 'Places');
+    service.clearFlashCardDeck();
+    component.newDeckName = 'Capitals';
+    component.newDeckInfo = 'Cities';
+
+    service.createNewDeckState(cardText, 'Geography', 'Places');
+
+    expect(component.newDeckName).toBe('Geography');
+    expect(component.newDeckInfo).toBe('Places');
+  });
+});
+
 describe('ImportTextComponent.receiveMergeFileTexts', () => {
   let service: GlobalStateService;
   let component: ImportTextComponent;
