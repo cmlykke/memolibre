@@ -264,6 +264,20 @@ function oneCardFile(fileName: string, front: string): { fileName: string; text:
   };
 }
 
+function frontForMergeFile(fileName: string): string {
+  if (fileName === 'animals.json') {
+    return 'cat';
+  }
+  if (fileName === 'plants.json') {
+    return 'oak';
+  }
+  return fileName.replace(/\.json$/i, '');
+}
+
+function textForMergeFile(fileName: string): string {
+  return oneCardFile(fileName, frontForMergeFile(fileName)).text;
+}
+
 function selectNamedFiles(component: ImportTextComponent, names: string[]): void {
   const input = {
     files: names.map(name => ({ name }) as File),
@@ -407,20 +421,6 @@ describe('ImportTextComponent.mergeDecks', () => {
       globalThis.FileReader = originalFileReader;
     });
 
-    it('does not merge and does not ask for a file', () => {
-      const service = new GlobalStateService();
-      const component = new ImportTextComponent(service);
-      selectNamedFiles(component, ['animals.json']);
-      const merge = jest.spyOn(service, 'mergeDecksState');
-
-      component.mergeDecks();
-
-      expect(merge).not.toHaveBeenCalled();
-      expect(component.resultMessage).not.toBe('Select at least one JSON deck.');
-      expect(component.mergeFilesReady).toBe(false);
-      expect(component.selectedMergeFileNames).toEqual(['animals.json']);
-    });
-
     it('clears a previous status line when the read starts', () => {
       const service = new GlobalStateService();
       const component = new ImportTextComponent(service);
@@ -520,15 +520,59 @@ describe('ImportTextComponent.readMergeFiles', () => {
     const service = new GlobalStateService();
     const component = new ImportTextComponent(service);
     component.resultMessage = 'Deck created successfully';
-    useReader(() => ({ text: deckText('Animals') }));
+    useReader(file => ({ text: textForMergeFile(file.name) }));
 
     selectNamedFiles(component, ['animals.json', 'plants.json']);
 
     expect(component.resultMessage).toBe('');
     expect(component.mergeFilesReady).toBe(true);
     expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
-    expect(component.selectedMergeFiles.map(source => source.fileName)).toEqual(['animals.json', 'plants.json']);
+    expect(component.selectedMergeFiles.map(source => source.deck.cards[0].frontSide)).toEqual(['cat', 'oak']);
     expect(service.getFlashCardDeck()).toBeNull();
+  });
+
+  it('waits for each chosen file, then merges that file\'s own front', () => {
+    const service = new GlobalStateService();
+    const component = new ImportTextComponent(service);
+    component.newDeckName = 'Biology';
+    const merge = jest.spyOn(service, 'mergeDecksState');
+    const readers: { finish: () => void }[] = [];
+    class WaitingFileReader {
+      result: string | null = null;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      private name = '';
+
+      readAsText(file: File): void {
+        this.name = file.name;
+        readers.push(this);
+      }
+
+      finish(): void {
+        this.result = textForMergeFile(this.name);
+        this.onload?.();
+      }
+    }
+    (globalThis as unknown as { FileReader: typeof WaitingFileReader }).FileReader = WaitingFileReader;
+
+    selectNamedFiles(component, ['animals.json', 'plants.json']);
+    component.mergeDecks();
+
+    expect(component.resultMessage).toBe('The selected files are still being read.');
+    expect(merge).not.toHaveBeenCalled();
+    expect(component.mergeFilesReady).toBe(false);
+
+    readers.forEach(reader => reader.finish());
+
+    expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
+    expect(component.mergeFilesReady).toBe(true);
+    expect(component.resultMessage).toBe('');
+    expect(component.selectedMergeFiles.map(source => source.deck.cards[0].frontSide)).toEqual(['cat', 'oak']);
+    expect(textForMergeFile('animals.json')).not.toBe(textForMergeFile('plants.json'));
+
+    component.mergeDecks();
+
+    expect(service.getFlashCardDeck()?.cards.map(card => card.frontSide)).toEqual(['cat', 'oak']);
   });
 });
 
@@ -541,8 +585,8 @@ describe('ImportTextComponent merge drop', () => {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
 
-      readAsText(): void {
-        this.result = deckText('Source');
+      readAsText(file: File): void {
+        this.result = textForMergeFile(file.name);
         this.onload?.();
       }
     }
@@ -574,6 +618,7 @@ describe('ImportTextComponent merge drop', () => {
 
     expect(component.selectedMergeFileNames).toEqual(['animals.json', 'plants.json']);
     expect(component.mergeFilesReady).toBe(true);
+    expect(component.selectedMergeFiles.map(source => source.deck.cards[0].frontSide)).toEqual(['cat', 'oak']);
     expect(service.getFlashCardDeck()?.deckName).toBe('My Deck');
     expect(service.getFlashCardDeck()?.cards.map(card => card.frontSide)).toEqual(['Front one']);
     expect(merge).not.toHaveBeenCalled();
@@ -589,6 +634,7 @@ describe('ImportTextComponent merge drop', () => {
     dropFiles(component, ['two.json', 'three.json']);
 
     expect(component.selectedMergeFileNames).toEqual(['two.json', 'three.json']);
+    expect(component.selectedMergeFiles.map(source => source.deck.cards[0].frontSide)).toEqual(['two', 'three']);
     expect(component.mergeFilesReady).toBe(true);
   });
 
