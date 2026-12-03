@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, HostListener, OnInit } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { GlobalStateService } from './angular/shared/services/global-state-service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import {AutoSaveService} from './angular/shared/services/auto-save.service';
+import { fitTopButtonLabels } from './angular/shared/top-button-label-fit';
 
 
 @Component({
@@ -13,8 +14,10 @@ import {AutoSaveService} from './angular/shared/services/auto-save.service';
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.css'],
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, AfterViewInit {
   menuOpen: boolean = false;
+  private topButtonFitFrame = 0;
+  private topButtonObserver?: MutationObserver;
 
   constructor(
     private router: Router,
@@ -26,17 +29,79 @@ export class AppComponent implements OnInit {
     this.checkForAutoSavedDeck();
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
-        // No button-related logic needed here anymore
+        this.menuOpen = false;
+        this.scheduleTopButtonFit();
       }
     });
   }
 
+  ngAfterViewInit() {
+    this.scheduleTopButtonFit();
+    this.topButtonObserver = new MutationObserver(mutations => {
+      const affectsRow = mutations.some(mutation => this.mutationIsInTopRow(mutation));
+      if (affectsRow) {
+        this.scheduleTopButtonFit();
+      }
+    });
+    this.topButtonObserver.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    document.fonts?.ready.then(() => this.scheduleTopButtonFit());
+  }
+
+  @HostListener('window:resize')
+  onWindowResize() {
+    this.scheduleTopButtonFit();
+  }
+
+  private scheduleTopButtonFit(): void {
+    cancelAnimationFrame(this.topButtonFitFrame);
+    this.topButtonFitFrame = requestAnimationFrame(() => fitTopButtonLabels());
+  }
+
+  private mutationIsInTopRow(mutation: MutationRecord): boolean {
+    const node = mutation.target;
+    const element = node instanceof Element ? node : node.parentElement;
+    return !!element?.closest('.top-buttons-container');
+  }
+
   onMouseEnter() {
-    this.menuOpen = true;
+    if (this.menuUsesHover()) {
+      this.menuOpen = true;
+    }
   }
 
   onMouseLeave() {
-    this.menuOpen = false;
+    if (this.menuUsesHover()) {
+      this.menuOpen = false;
+    }
+  }
+
+  onMenuClick(event: Event) {
+    if (this.menuUsesHover()) {
+      return;
+    }
+    event.stopPropagation();
+    this.menuOpen = !this.menuOpen;
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (this.menuUsesHover() || !this.menuOpen) {
+      return;
+    }
+    const nav = document.querySelector('nav');
+    if (nav && event.target instanceof Node && !nav.contains(event.target)) {
+      this.menuOpen = false;
+    }
+  }
+
+  private menuUsesHover(): boolean {
+    return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   }
 
   private checkForAutoSavedDeck(): void {
