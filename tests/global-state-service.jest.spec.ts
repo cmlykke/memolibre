@@ -207,3 +207,69 @@ describe('GlobalStateService.mergeDecksState', () => {
     expect(deck?.cards.map(card => card.frontSide)).toEqual(['Front one', 'Front two']);
   });
 });
+
+function startedCard(overrides: Partial<FlashCard> = {}): FlashCard {
+  return {
+    cardNumber: 5,
+    cardName: 'Capital',
+    frontSide: 'Capital of Australia',
+    backSide: 'Canberra',
+    primaryInfo: '1908',
+    secondaryInfo: 'DMS',
+    notableCards: [],
+    dateOfLastReview: '2000-01-01',
+    repetitionValue: 0,
+    repetitionHistory: [0, 0, 0, 0, 0],
+    tags: ['geography', 'countries'],
+    ...overrides,
+  };
+}
+
+describe('GlobalStateService.startDeckWithCard', () => {
+  let service: GlobalStateService;
+
+  beforeEach(() => {
+    service = new GlobalStateService();
+  });
+
+  it('stores a deck with the given name, info, and one card', () => {
+    const result = service.startDeckWithCard('Geography', 'Places', startedCard());
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: true, value: 'Deck created successfully' });
+    expect(deck?.deckName).toBe('Geography');
+    expect(deck?.deckInfo).toBe('Places');
+    expect(deck?.cards).toHaveLength(1);
+    expect(deck?.settings['practice-settings']).toEqual(FlashCardDeckPracticeSettings.defaultSettings());
+    expect(deck?.settings['app-settings']).toEqual(FlashCardDeckAppSettings.defaultSettings());
+  });
+
+  it('stores a blank name as Untitled deck', () => {
+    const result = service.startDeckWithCard('   ', '', startedCard());
+    const deck = service.getFlashCardDeck();
+
+    expect(result.ok).toBe(true);
+    expect(deck?.deckName).toBe('Untitled deck');
+    expect(deck?.deckInfo).toBe('');
+  });
+
+  it('refuses a card the add-card function rejects and stores nothing', () => {
+    const result = service.startDeckWithCard('Geography', 'Places', startedCard({ frontSide: '   ' }));
+
+    expect(result).toEqual({ ok: false, error: 'Front side must be unique and non-empty' });
+    expect(service.getFlashCardDeck()).toBeNull();
+  });
+
+  it('stores the card fields that were passed in, numbered 1', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+    const card = service.getFlashCardDeck()?.cards[0];
+
+    expect(card?.frontSide).toBe('Capital of Australia');
+    expect(card?.backSide).toBe('Canberra');
+    expect(card?.cardName).toBe('Capital');
+    expect(card?.tags).toEqual(['geography', 'countries']);
+    expect(card?.primaryInfo).toBe('1908');
+    expect(card?.secondaryInfo).toBe('DMS');
+    expect(card?.cardNumber).toBe(1);
+  });
+});

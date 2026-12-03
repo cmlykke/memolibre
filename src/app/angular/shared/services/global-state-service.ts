@@ -381,6 +381,33 @@ export class GlobalStateService {
     return { ok: false, error: result.error };
   }
 
+  /**
+   * Stores a new deck that contains this one card.
+   * Does nothing when a deck is already open, and stores nothing when the card is refused.
+   */
+  public startDeckWithCard(deckName: string, deckInfo: string, card: FlashCard): Result<string, string> {
+    if (this.getFlashCardDeck()) {
+      return { ok: false, error: 'A deck is already open.' };
+    }
+
+    const name = deckName.trim() || 'Untitled deck';
+    const info = deckInfo.trim();
+    const emptyDeck: FlashCardDeck = {
+      deckName: name,
+      deckInfo: info,
+      settings: {},
+      tags: {},
+      cards: [],
+    };
+    const added = FlashCardDeckAddRemoveCard.addCard(emptyDeck, card);
+    if (!added.ok) {
+      return { ok: false, error: added.error };
+    }
+
+    this.storeCreatedDeck(added.value);
+    return { ok: true, value: 'Deck created successfully' };
+  }
+
   // New method to add a card
   public addCard(newCard: FlashCard): Result<string, string> {
     const currentState = this.getState();
