@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { GlobalStateService } from '../../../shared/services/global-state-service';
 import { FlashCard } from '../../../core/services/models/flashcard';
+import { FlashCardDeck } from '../../../core/services/models/flashcarddeck';
 import {TooltipDirective} from '../../../shared/directives/tooltip.directive';
 import {Subscription} from 'rxjs';
 import {TooltipKey} from '../../../shared/services/tooltip.service';
@@ -27,16 +28,27 @@ export class AddRemoveCardPageComponent implements OnInit {
   tags: string = '';
   primaryInfo: string = '';
   secondaryInfo: string = '';
+  deckNameInput: string = '';
+  deckInfoInput: string = '';
+  deckOpen: boolean = false;
+  deckStatus: string = 'The next card will start the deck.';
+  resultMessage: string = '';
   showTooltips: boolean = true;
 
+  private shownDeckName: string | null = null;
   private subscription: Subscription = new Subscription();
 
-  constructor(private globalStateService: GlobalStateService) {}
+  constructor(private globalStateService: GlobalStateService) {
+    this.subscription.add(
+      this.globalStateService.practiceState$.subscribe(state => {
+        this.applyDeck(state.deck);
+      })
+    );
+  }
 
   ngOnInit(): void {
     this.resetCardNumber();
 
-    // Subscribe to the global state to update showTooltips
     this.subscription.add(
       this.globalStateService.state$.subscribe(state => {
         this.showTooltips = state.appSettings['showTooltips'] === 'true';
@@ -48,54 +60,76 @@ export class AddRemoveCardPageComponent implements OnInit {
     this.cardNumber = this.globalStateService.getNextCardNumber();
   }
 
-  onUpdate(): void {
-    // Handle card deletion
-    if (this.deleteCardInput.trim()) {
-      const result = this.globalStateService.removeCards(this.deleteCardInput);
-      if (result.ok) {
-        console.log(result.value);
-        this.deleteCardInput = ''; // Clear the delete field after success
-        this.resetCardNumber(); // Update default card number
-      } else {
-        console.error(result.error);
-      }
+  onAddCard(): void {
+    if (!this.frontSide.trim() || !this.backSide.trim()) {
+      this.resultMessage = 'Front side and back side are required to add a card';
       return;
     }
 
-    // Handle card addition
-    if (this.frontSide.trim() && this.backSide.trim()) {
-      const newCard: FlashCard = {
-        cardNumber: this.cardNumber,
-        frontSide: this.frontSide,
-        backSide: this.backSide,
-        cardName: this.cardName.trim(),
-        tags: this.tags.split(',').map(tag => tag.trim()).filter(tag => tag),
-        primaryInfo: this.primaryInfo.trim(),
-        secondaryInfo: this.secondaryInfo.trim(),
-        notableCards: [],
-        dateOfLastReview: new Date().toISOString().split('T')[0], // Current date
-        repetitionValue: 0,
-        repetitionHistory: [0, 0, 0, 0, 0],
-      };
-
-      const result = this.globalStateService.addCard(newCard);
-      if (result.ok) {
-        console.log(result.value);
-        this.clearFields();
-      } else {
-        console.error(result.error);
-      }
-    } else {
-      console.error('Front side and back side are required to add a card');
+    const newCard = this.cardFromForm();
+    const result = this.deckOpen
+      ? this.globalStateService.addCard(newCard)
+      : this.globalStateService.startDeckWithCard(this.deckNameInput, this.deckInfoInput, newCard);
+    this.resultMessage = result.ok ? result.value : result.error;
+    if (result.ok) {
+      this.clearCardFields();
     }
   }
 
-  onClear(): void {
-    this.clearFields();
+  onDelete(): void {
+    const result = this.globalStateService.removeCards(this.deleteCardInput);
+    this.resultMessage = result.ok ? result.value : result.error;
+    if (result.ok) {
+      this.deleteCardInput = '';
+      this.resetCardNumber();
+    }
   }
 
-  private clearFields(): void {
+  onUpdateDeckName(): void {
+    const result = this.globalStateService.updateFlashCardNameState(this.deckNameInput);
+    this.resultMessage = result.ok ? result.value : result.error;
+  }
+
+  onClear(): void {
+    this.clearCardFields();
     this.deleteCardInput = '';
+  }
+
+  private applyDeck(deck: FlashCardDeck | null): void {
+    if (!deck) {
+      this.deckOpen = false;
+      this.deckStatus = 'The next card will start the deck.';
+      this.shownDeckName = null;
+      return;
+    }
+
+    this.deckOpen = true;
+    const count = deck.cards.length;
+    const noun = count === 1 ? 'card' : 'cards';
+    this.deckStatus = `${deck.deckName} has ${count} ${noun}.`;
+    if (this.shownDeckName !== deck.deckName) {
+      this.deckNameInput = deck.deckName;
+      this.shownDeckName = deck.deckName;
+    }
+  }
+
+  private cardFromForm(): FlashCard {
+    return {
+      cardNumber: this.cardNumber,
+      frontSide: this.frontSide,
+      backSide: this.backSide,
+      cardName: this.cardName.trim(),
+      tags: this.tags.split(',').map(tag => tag.trim()).filter(tag => tag),
+      primaryInfo: this.primaryInfo.trim(),
+      secondaryInfo: this.secondaryInfo.trim(),
+      notableCards: [],
+      dateOfLastReview: new Date().toISOString().split('T')[0],
+      repetitionValue: 0,
+      repetitionHistory: [0, 0, 0, 0, 0],
+    };
+  }
+
+  private clearCardFields(): void {
     this.frontSide = '';
     this.backSide = '';
     this.cardName = '';

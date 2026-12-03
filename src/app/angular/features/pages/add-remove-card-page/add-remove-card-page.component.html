@@ -1,8 +1,9 @@
-<!-- C:\Users\CMLyk\WebstormProjects\memolibre\src\app\add-remove-card-page\add-remove-card-page.component.html -->
 <div class="container">
 
+  <p class="deck-summary">{{ deckStatus }}</p>
+
   <div class="top-buttons-container">
-    <button class="button" (click)="onUpdate()" [class.with-tooltip]="showTooltips">Update
+    <button class="button" (click)="onAddCard()" [class.with-tooltip]="showTooltips">Add card
       <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.ADDREMOVE_UPDATE">?</span>
     </button>
     <button class="button" (click)="onClear()" [class.with-tooltip]="showTooltips">Clear
@@ -11,10 +12,23 @@
   </div>
 
   <div class="input-wrapper">
+    <input [(ngModel)]="deckNameInput" placeholder="Enter new deck name" />
+  </div>
+
+  <div class="input-wrapper" *ngIf="deckOpen">
+    <button class="button" (click)="onUpdateDeckName()">Update deck name</button>
+  </div>
+
+  <div class="input-wrapper" *ngIf="!deckOpen">
+    <input [(ngModel)]="deckInfoInput" placeholder="Enter new deck info" />
+  </div>
+
+  <div class="input-wrapper" *ngIf="deckOpen">
     <mat-form-field appearance="outline">
       <mat-label>Delete Cards (e.g., "239-435" or "234,345,456")</mat-label>
       <input matInput [(ngModel)]="deleteCardInput" placeholder="Enter card numbers to delete">
     </mat-form-field>
+    <button class="button" (click)="onDelete()">Delete</button>
   </div>
 
   <div class="title-wrapper">
@@ -70,4 +84,13 @@
       <textarea matInput [(ngModel)]="secondaryInfo" rows="3"></textarea>
     </mat-form-field>
   </div>
+
+  <p
+    *ngIf="resultMessage"
+    class="deck-status"
+    role="status"
+    aria-live="polite"
+  >
+    {{ resultMessage }}
+  </p>
 </div>
