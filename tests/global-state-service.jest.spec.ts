@@ -240,6 +240,7 @@ describe('GlobalStateService.startDeckWithCard', () => {
     expect(deck?.deckName).toBe('Geography');
     expect(deck?.deckInfo).toBe('Places');
     expect(deck?.cards).toHaveLength(1);
+    expect(deck?.tags).toEqual({ geography: '', countries: '' });
     expect(deck?.settings['practice-settings']).toEqual(FlashCardDeckPracticeSettings.defaultSettings());
     expect(deck?.settings['app-settings']).toEqual(FlashCardDeckAppSettings.defaultSettings());
   });
@@ -307,5 +308,30 @@ describe('GlobalStateService.startDeckWithCard', () => {
       'Capital of Australia',
       'Capital of France',
     ]);
+  });
+
+  it('registers a new legal tag, keeps an existing description, and skips a tag the text format cannot read', () => {
+    service.startDeckWithCard('Geography', 'Places', startedCard());
+    const open = service.getFlashCardDeck()!;
+    service.setFlashCardDeck({
+      ...open,
+      tags: { ...open.tags, geography: 'About places' },
+    }, false);
+
+    const result = service.addCard(startedCard({
+      cardNumber: 2,
+      frontSide: 'Capital of France',
+      backSide: 'Paris',
+      tags: ['geography', 'cities', 'MyDeck', 'cities'],
+    }));
+    const deck = service.getFlashCardDeck();
+
+    expect(result).toEqual({ ok: true, value: 'Card added successfully' });
+    expect(deck?.tags).toEqual({
+      geography: 'About places',
+      countries: '',
+      cities: '',
+    });
+    expect(deck?.cards[1].tags).toEqual(['geography', 'cities', 'MyDeck', 'cities']);
   });
 });

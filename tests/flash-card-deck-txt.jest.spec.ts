@@ -212,6 +212,24 @@ describe('FlashCardDeckTxt.write', () => {
     expect(again!.cards[0].repetitionHistory).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it('writes a card whose glossary descriptions are empty', () => {
+    const deck = sampleDeck(
+      [sampleCard({
+        cardNumber: 1,
+        frontSide: 'Capital of Australia',
+        backSide: 'Canberra',
+        tags: ['geography', 'countries'],
+      })],
+      { geography: '', countries: '' },
+    );
+    const [text, errors] = FlashCardDeckTxt.write(deck);
+
+    expect(errors).toEqual([]);
+    expect(text).toContain('Capital of Australia');
+    expect(text).toContain('Canberra');
+    expect(text).toContain('//// geography\n//// countries');
+  });
+
   it('leaves the deck name and the deck info out of the text', () => {
     const deck = deckFrom('## Front one\n### Back one');
     deck.deckName = 'RoundTripDeckName';

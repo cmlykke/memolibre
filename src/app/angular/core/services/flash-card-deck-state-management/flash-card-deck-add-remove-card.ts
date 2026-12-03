@@ -52,7 +52,11 @@ export class FlashCardDeckAddRemoveCard {
       // Update notableCards references
       updatedCards = this.updateNotableCardsReferences(updatedCards);
 
-      const updatedDeck = { ...deck, cards: updatedCards };
+      const updatedDeck = {
+        ...deck,
+        cards: updatedCards,
+        tags: this.withNewGlossaryEntries(deck, newCard),
+      };
       return { ok: true, value: updatedDeck };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
@@ -104,6 +108,28 @@ export class FlashCardDeckAddRemoveCard {
       });
       return { ...card, notableCards: updatedNotableCards };
     });
+  }
+
+  /**
+   * A legal tag on the new card gets an empty glossary description when the
+   * deck does not already have that key. An existing description is kept.
+   * The deck passed in is not changed.
+   */
+  private static withNewGlossaryEntries(deck: FlashCardDeck, card: FlashCard): Record<string, string> {
+    const tags = { ...deck.tags };
+    if (!Array.isArray(card.tags)) {
+      return tags;
+    }
+    for (const tag of card.tags) {
+      if (typeof tag !== 'string' || !/^[a-z0-9]+$/.test(tag)) {
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(tags, tag)) {
+        continue;
+      }
+      tags[tag] = '';
+    }
+    return tags;
   }
 
   // Get the highest card number in the deck
