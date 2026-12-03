@@ -17,13 +17,14 @@ export class FlashCardDeckTxt {
       return [null, reasons];
     }
 
-    const text = this.textFor(deck);
+    const writtenTags = this.glossaryForWrite(deck);
+    const text = this.textFor(deck, writtenTags);
     const name = deck.deckName.trim() || 'deck';
     const [parsed, errors] = FlashCardDeckCreate.createNewDeck(text, name);
     if (!parsed) {
       return [null, errors];
     }
-    const differences = this.roundTripDifferences(deck, parsed);
+    const differences = this.roundTripDifferences({ ...deck, tags: writtenTags }, parsed);
     if (differences.length > 0) {
       return [null, differences];
     }
@@ -241,6 +242,9 @@ export class FlashCardDeckTxt {
         continue;
       }
       seen.add(tag);
+      if (/^[a-z0-9]+$/.test(tag)) {
+        continue;
+      }
       if (!Object.prototype.hasOwnProperty.call(glossary, tag)) {
         reasons.push(`${start} uses tag "${tag}", which has no glossary entry.`);
       }
@@ -340,12 +344,41 @@ export class FlashCardDeckTxt {
   }
 
   /**
+   * Existing glossary keys stay in their current order. A legal tag on a
+   * card that is missing from the glossary is appended once, the first
+   * time it is seen, with an empty description. The deck is not changed.
+   */
+  private static glossaryForWrite(deck: FlashCardDeck): Record<string, string> {
+    const source = this.glossaryRecord(deck.tags);
+    const tags: Record<string, string> = {};
+    for (const key of Object.keys(source)) {
+      const value = source[key];
+      tags[key] = typeof value === 'string' ? value : '';
+    }
+    for (const card of deck.cards ?? []) {
+      if (!Array.isArray(card?.tags)) {
+        continue;
+      }
+      for (const tag of card.tags) {
+        if (typeof tag !== 'string' || !/^[a-z0-9]+$/.test(tag)) {
+          continue;
+        }
+        if (Object.prototype.hasOwnProperty.call(tags, tag)) {
+          continue;
+        }
+        tags[tag] = '';
+      }
+    }
+    return tags;
+  }
+
+  /**
    * Marker alone on a line, text on the following lines.
    * Empty optional sections are left out. The card number is always written.
    * One blank line separates cards. The glossary follows the last card
    * after one blank line.
    */
-  private static textFor(deck: FlashCardDeck): string {
+  private static textFor(deck: FlashCardDeck, tags: Record<string, string>): string {
     const lines: string[] = [];
     deck.cards.forEach((card, index) => {
       if (index > 0) {
@@ -353,7 +386,7 @@ export class FlashCardDeckTxt {
       }
       lines.push(...this.cardLines(card));
     });
-    const glossary = this.glossaryLines(deck.tags);
+    const glossary = this.glossaryLines(tags);
     if (glossary.length > 0 && lines.length > 0) {
       lines.push('');
     }

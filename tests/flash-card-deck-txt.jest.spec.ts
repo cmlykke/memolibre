@@ -230,6 +230,15 @@ describe('FlashCardDeckTxt.write', () => {
     expect(text).toContain('//// geography\n//// countries');
   });
 
+  it('writes a legal card tag that has no glossary key', () => {
+    const deck = sampleDeck([sampleCard({ tags: ['math'] })]);
+    const [text, errors] = FlashCardDeckTxt.write(deck);
+
+    expect(errors).toEqual([]);
+    expect(text).toContain('//// math');
+    expect(deck.tags).toEqual({});
+  });
+
   it('leaves the deck name and the deck info out of the text', () => {
     const deck = deckFrom('## Front one\n### Back one');
     deck.deckName = 'RoundTripDeckName';
@@ -410,13 +419,6 @@ describe('FlashCardDeckTxt.write refusals', () => {
     expectRefusal(
       sampleDeck([sampleCard({ tags: ['math', 'math'] })], { math: 'about' }),
       ['Card number 4 lists tag "math" more than once.'],
-    );
-  });
-
-  it('refuses a card tag with no glossary key', () => {
-    expectRefusal(
-      sampleDeck([sampleCard({ tags: ['math'] })]),
-      ['Card number 4 uses tag "math", which has no glossary entry.'],
     );
   });
 
