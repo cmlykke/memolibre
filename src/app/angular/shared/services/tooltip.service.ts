@@ -39,12 +39,13 @@ export enum TooltipKey {
   ADDREMOVE_STARTSTATUS =
     "No deck is open. The next card you add starts the deck.",
   CREATEDECK_TITLE =
-    "In this page, you can create new flashcard decks " +
-    "to organize different subjects or topics",
+    "This page imports a deck written with # markers and a //// glossary. " +
+    "To type cards one at a time, open Add/Remove Card.",
   CREATEDECK_NEWNAMEBUTTON = "Click to rename your current deck",
   CREATEDECK_NEWNAMEFIELD = "Enter a new name for your deck",
   CREATEDECK_NEWINFOFIELD = "Enter info/description for your new deck",
-  CREATEDECK_CREATEDECKBUTTON = "Click to create a new deck with the specified name",
+  CREATEDECK_CREATEDECKBUTTON =
+    "Import the deck written in the text box. This replaces the open deck.",
   CREATEDECK_CREATEDECKFIELD =
     "Paste your deck content here using these rules:\n" +
     "\n" +
@@ -107,10 +108,10 @@ export enum TooltipKey {
   LOADDATA_SELECTBUTTON = "Browse your device to select a deck file to import",
   LOADDATA_DOWNLOADBUTTON = "Download your current deck to save or share with others",
   LOADDATA_DOWNLOADTXT =
-    "Download the current deck as a text file for the Create Deck page.\n" +
-    "Pasting that text into Create Deck rebuilds the cards, the tag glossary, the card numbers, and the notable cards. " +
+    "Download the current deck as a text file for the Import Text page.\n" +
+    "Pasting that text into Import Text rebuilds the cards, the tag glossary, the card numbers, and the notable cards. " +
     "Type the same deck name and deck info on that form if those should match too.\n" +
-    "Practice counts are not in this file. Create Deck starts those fresh.\n" +
+    "Practice counts are not in this file. Import Text starts those fresh.\n" +
     "If this deck cannot be written in that format, nothing is downloaded and this page explains why.",
   LOADDATA_DRAGANDDROP = "Drag and drop a deck file here to quickly import it",
   LOADDATA_GOTOPRACTICE = "Start practicing with the currently loaded deck",

@@ -2,6 +2,8 @@ jest.mock('@angular/core', () => ({
   Injectable: () => (target: any) => target,
 }));
 
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { TooltipKey, TooltipService } from '../src/app/angular/shared/services/tooltip.service';
 
 describe('Create Deck format tooltip', () => {
@@ -10,6 +12,24 @@ describe('Create Deck format tooltip', () => {
     expect(text).toContain('#######');
     expect(text).toContain('########');
     expect(text).not.toContain('7 or more');
+  });
+});
+
+describe('Import Text page name', () => {
+  it('shows Import Text in the menu and keeps the create-deck route', () => {
+    const menu = readFileSync(join(__dirname, '../src/app/app.component.html'), 'utf8');
+    expect(menu).toContain('routerLink="/create-deck">Import Text');
+  });
+
+  it('points the heading tooltip at Add/Remove Card and the glossary', () => {
+    const title = TooltipKey.CREATEDECK_TITLE;
+    expect(title).toContain('Add/Remove Card');
+    expect(title).toContain('////');
+  });
+
+  it('tells the reader to paste a downloaded text file into Import Text', () => {
+    expect(TooltipKey.LOADDATA_DOWNLOADTXT).toContain('Pasting that text into Import Text');
+    expect(TooltipKey.LOADDATA_DOWNLOADTXT).not.toContain('Create Deck');
   });
 });
 

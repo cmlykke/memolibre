@@ -3,7 +3,7 @@
 
   <div class="title-wrapper">
     <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_TITLE">?</span>
-    <h2>Create Deck</h2>
+    <h2>Import Text</h2>
   </div>
 
   <div class="input-container">
@@ -33,7 +33,7 @@
   <div class="create-deck-container">
     <div class="button-wrapper">
       <button class="button" (click)="createDeck()" [class.with-tooltip]="showTooltips">
-        Create Deck
+        Import deck
         <span *ngIf="showTooltips" class="tooltip-icon" appTooltip [tooltipKey]="TooltipKey.CREATEDECK_CREATEDECKBUTTON">?</span>
       </button>
     </div>
