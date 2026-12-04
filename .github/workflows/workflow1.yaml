@@ -6,11 +6,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      id-token: write  # Required for actions/deploy-pages to request an OIDC token
-      pages: write     # Required for actions/deploy-pages to manage GitHub Pages
       contents: read   # Needed to access repository contents
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +24,17 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist/memolibre/browser  # Adjusted to point to the browser subdirectory
-      - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # Required for actions/deploy-pages to request an OIDC token
+      pages: write     # Required for actions/deploy-pages to manage GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
